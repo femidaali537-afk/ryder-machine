@@ -307,6 +307,13 @@
   .page { display:none !important; }
   #p-sandbox { display:block !important; }
   .main { padding-bottom:30px !important; }
+  /* u52: screen-fit + new-chat */
+  #sw-thread { max-height:none !important; }
+  #p-sandbox .card { max-height:none !important; }
+  @media (max-width:760px){ #p-sandbox .card { height:calc(100dvh - 96px) !important; } }
+  .greeting { flex-direction:row !important; align-items:flex-start; justify-content:space-between; gap:12px !important; }
+  .newchat { flex:none; padding:9px 15px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--txt); font-family:var(--mono); font-size:.74rem; cursor:pointer; transition:.15s; white-space:nowrap; }
+  .newchat:hover { background:var(--panel2); border-color:rgba(232,236,244,.18); }
 </style>
 </head>
 <body>
@@ -479,12 +486,13 @@
 
     <!-- ═══ COLONY SANDBOX (chat-style: messages upar, typing niche) ═══ -->
     <section class="page active" id="p-sandbox">
-      <div class="card" style="display:flex; flex-direction:column; height:calc(100vh - 175px); min-height:440px; max-height:920px;">
+      <div class="card" style="display:flex; flex-direction:column; height:calc(100vh - 154px); height:calc(100dvh - 154px); min-height:440px;">
         <div class="sw-thread" id="sw-thread">
           <section class="greeting">
             <div>
               <h1>Hello, <span>let's build and verify.</span></h1>
             </div>
+            <button class="newchat" onclick="swNewChat()" title="Thread saaf karo">＋ New Chat</button>
           </section>
         </div>
         <div class="composer-area">
@@ -1002,6 +1010,12 @@ function escL(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,4000)
 function swScroll(){ const th = $('sw-thread'); if(th) th.scrollTop = th.scrollHeight; }
 function swIds(which){ return which==='home' ? {th:'ov-sw-thread', inp:'ov-sw-task'} : {th:'sw-thread', inp:'sw-task'}; }
 function swScroll(thId){ const th = $(thId); if(th) th.scrollTop = th.scrollHeight; }
+function swNewChat(){
+  document.querySelectorAll('#sw-thread .sw-msg').forEach(x => x.remove());
+  const i = $('sw-task'); if(i){ i.value=''; i.focus(); }
+  swState = { msgId:0 };
+  const at = $('sw-atts'); if(at){ at.style.display='none'; at.innerHTML=''; }
+}
 function swFill(which, text){ const i = $(swIds(which).inp); if(i){ i.value = text; i.focus(); } }
 let swAtts = [];
 async function swAttach(ev){
