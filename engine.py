@@ -1903,6 +1903,66 @@ def ans_eq(truth, out):
     return bool(re.search(r'(?<![\w.])' + re.escape(ans) + r'(?![\w.])', o))
 
 
+def _ans_token(s):
+    """u67: sol se PRIMARY answer token nikalo (MC letter ya number/fraction).
+    Echo/instruction-sol se koi token NAHI (galat vote rukta hai)."""
+    s = str(s or '').strip().lower()
+    if not s:
+        return ''
+    if re.search(r'final jawab do|code section|python verification|instruction|verification script', s):
+        return ''
+    kw = re.findall(r'(?:answer|option|choice|jawab)\s*(?:is|:|=)\s*\(?([a-d])\)?', s)
+    if kw:
+        return kw[-1]
+    m0 = re.match(r'^[\(\*#\s">]*([a-d])[\.\)\*\s]', s)
+    if m0:
+        return m0.group(1)
+    fr = re.findall(r'\d+\s*/\s*\d+', s)
+    if fr:
+        return fr[-1].replace(' ', '')
+    nums = re.findall(r'[-+]?\d+(?:\.\d+)?', s)
+    if nums:
+        return nums[-1]
+    return ''
+
+
+def _eval_ensemble(q, lang=''):
+    """u67: EVAL ensemble — answer-FIRST prompt (no CODE), echo-guard, TOKEN-majority vote.
+    (verify_solve ka _ensemble_solve chat ke liye rehta hai — ye eval ke liye alag hai.)"""
+    from concurrent.futures import ThreadPoolExecutor
+    from collections import Counter
+
+    def _one(fi):
+        fam = ENSEMBLE_FAMS[fi % len(ENSEMBLE_FAMS)]
+        prompt = ('QUESTION: ' + str(q)[:700] + chr(10) +
+                  'SIRF ek line me final jawab do (' + (lang or lang_hint()) + '). '
+                  'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning. '
+                  'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
+        raw = ''
+        try:
+            raw = str(call_llm(prompt, 300, tries=fam, lane='interactive')) or ''
+        except Exception:
+            raw = ''
+        if not raw.strip():                     # u67: ek member-retry (cooldown se bachaa)
+            time.sleep(2)
+            try:
+                raw = str(call_llm(prompt, 300, tries=fam, lane='interactive')) or ''
+            except Exception:
+                raw = ''
+        sol = clean_llm(raw) or ''
+        if 'kaam karunga' in sol:
+            sol = ''
+        return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol)}
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        cands = list(ex.map(_one, range(3)))
+    live = [c for c in cands if str(c['sol']).strip()]
+    toks = [c['tok'] for c in live if c['tok']]
+    win = Counter(toks).most_common(1)[0][0] if toks else ''
+    return {'sol': win or (live[0]['sol'] if live else ''), 'n': len(live),
+            'votes': len(toks), 'fams': [c['fi'] for c in live]}
+
+
 def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 'system' M2 ensemble
     """EVAL-ONLY: held-out items par score. Ye items kabhi training me use NAHI hote
     (practice questions alag hain) — isliye score = honest held-out signal!"""
@@ -1934,10 +1994,9 @@ def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 
         ans = str(it.get('answer', '')).strip()
         prompt = 'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')'
         if track == 'system':
-            # u64 #3: SYSTEM track = M2 ensemble (3 families + exec gate + cluster vote)
+            # u67: SYSTEM track = eval-ensemble (answer-first, token-majority) — echo-proof
             try:
-                out = str((_ensemble_solve(q, 'SIRF final jawab do (short). ' + lang_hint(),
-                                           min_len=1) or {}).get('sol') or '')
+                out = str((_eval_ensemble(q) or {}).get('sol') or '')
             except Exception:
                 out = ''
             raw = out
