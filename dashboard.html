@@ -460,7 +460,7 @@
       <div class="card">
         <h2><span class="ic">💬</span>Live Colony Chat — 15s auto-refresh</h2>
         <div style="display:flex; gap:9px; flex-wrap:wrap; margin-bottom:10px;">
-          <input class="in" id="gd-msg" placeholder="🎤 GOD — colony me kuch bolo... (agents ek-ek karke sochke jawab denge!)" style="flex:1; min-width:240px;">
+          <input class="in" id="gd-msg" placeholder="🎤 GOD — kuch bolo (result milega)... ya 'sare agents' bolo = poora colony!" style="flex:1; min-width:240px;" onkeydown="if(event.key==='Enter'){event.preventDefault();sendGodChat();}">
           <button class="btn" onclick="sendGodChat()">🎤 BHEJO</button>
         </div>
         <div class="term" id="chat-feed" style="max-height:600px;"></div>
@@ -855,9 +855,19 @@ async function refreshAll(){
     drawSpark('spark-skills', 'skills', '#34d399');
     drawSpark('spark-arch', 'arch', '#fbbf24');
 
+    window._lastChatLen = (ch.messages||[]).length;
+    if(window._chatTyping && (window._chatBaseLen
+        ? (ch.messages||[]).length > window._chatBaseLen : false)){
+      window._chatTyping = '';              // naya reply aa gaya — typing hatao
+    }
+    if(window._chatTyping && Date.now() - (window._chatTypingAt||0) > 120000){
+      window._chatTyping = '';              //2 min baad honest timeout
+    }
     const termHTML = (ch.messages||[]).map(m =>
       '<div class="ln"><span class="who">' + esc(m.agent) + '</span> <span class="tag">[' + esc(m.vibe) + ']</span> <span class="arrow">&gt;</span> ' + esc(m.text) + '</div>'
-    ).join('') + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
+    ).join('')
+    + (window._chatTyping ? '<div class="ln"><span class="who">⏳</span> <span class="arrow">&gt;</span> ' + esc(window._chatTyping) + '<span class="cursor"></span></div>' : '')
+    + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
     setHTML('ov-chat', termHTML);
     setHTML('chat-feed', termHTML);
 
@@ -963,7 +973,10 @@ async function sendGodChat(){
   const r = await j2('/api/chat', {text: t});
   if(r.ok){
     ($('gd-msg')).value = '';
-    toast('GOD ne bola — ' + (r.responders||0) + ' agents jawab denge! 🎤', true);
+    window._chatBaseLen = (window._lastChatLen || 0);
+    window._chatTyping = r.note || '⏳ agent kaam kar raha hai…';
+    window._chatTypingAt = Date.now();
+    toast(r.note || '✅ agent karke result dega!', true);
     refreshAll();
   } else {
     toast(r.err || r.error || 'error', false);

@@ -1887,22 +1887,28 @@ def agent_smart_answer(agent, question, personality=True):
         r'research|banao|bana de|banado|likho|likh do|dhundho|khojho|download|'
         r'check karo|check kar|calculate|nikal|verify|update|install|fetch|'
         r'latest|kya hai|kaun hai|kitna|karo|kar do|chala|dikhao|bata do', q_low))
-    need = call_llm(
-        f"Tum {agent.get('name', 'agent')} ho. Sawaal: [{str(question)[:200]}]. "
-        f"Kya iska JAWAB DENE KE LIYE terminal/browser research chahiye? "
-        f"Agar HAAN toh sirf EK command likho (jaise: search <topic> | research <topic> | "
-        f"wiki <topic> | browse https://... | date | echo <text> | grep <q> | find <q> ). "
-        + ('AGAR sawaal KAM/RESULT maang raha hai (research, banao, likho, dhundho, check, '
-           'verify, download, calculate, latest info) toh command DENA ZARURI hai — '
-           'NO sirf tab do jab bilkul kuch chalane ko hi na ho. ' if actionish else '')
-        + f"Agar NAHI toh sirf NO. ({lang_hint()})",
-        90, lane='interactive')
+    def _topic_of(q):
+        t = re.sub(r'research|banao|bana de|likho|dhundho|khojho|karo|kar do|please|'
+                   r'mera|mere|meri|tum|aap|kya|kaise|bata do|dikhao|latest', ' ', str(q))
+        return re.sub(r'\s+', ' ', t).strip()[:60]
+    _hard = bool(re.search(r'likho|write|file|code|program|script|run |execute|banao|bana de', q_low))
+    if actionish and not _hard:
+        need = ('search ' + _topic_of(question)) if _topic_of(question) else 'NO'   # u46: direct, Stage-1 skip
+    else:
+        need = call_llm(
+            f"Tum {agent.get('name', 'agent')} ho. Sawaal: [{str(question)[:200]}]. "
+            f"Kya iska JAWAB DENE KE LIYE terminal/browser research chahiye? "
+            f"Agar HAAN toh sirf EK command likho (jaise: search <topic> | research <topic> | "
+            f"wiki <topic> | browse https://... | date | echo <text> | grep <q> | find <q> | "
+            f"write <file> | run <cmd> ). "
+            + ('AGAR sawaal KAM/RESULT maang raha hai toh command DENA ZARURI hai — '
+               'NO sirf tab do jab bilkul kuch chalane ko hi na ho. ' if actionish else '')
+            + f"Agar NAHI toh sirf NO. ({lang_hint()})",
+            90, lane='interactive')
     need = str(need or '').strip()
     if actionish and (not need or need.upper().startswith('NO') or len(need) >= 150
                       or 'kaam karunga' in need):
-        _topic = re.sub(r'research|banao|bana de|likho|dhundho|khojho|karo|kar do|please|'
-                        r'mera|mere|meri|tum|aap|kya|kaise|bata do|dikhao', ' ', str(question))
-        _topic = re.sub(r'\s+', ' ', _topic).strip()[:60]
+        _topic = _topic_of(question)
         if _topic:
             need = 'search ' + _topic
     ctx = ''
@@ -1956,7 +1962,10 @@ def agent_smart_answer(agent, question, personality=True):
                  f"'TUNE COMMAND CHALAYI', 'Then:', transcript, '[SECRET DATA') reply me "
                  f"aana = FAIL. Pehli line HAMESHA '✅ ' se shuru ho. Max 4 short lines; "
                  f"result facts pehle; ek chhota warm emoji (✨/🏝️) allowed. Agar command "
-                 f"chali hai toh uske OUTPUT ka RESULT do — bas. ({lang_hint()})")
+                 f"chali hai toh uske OUTPUT ka RESULT do — bas. Koi number/latest/search-se "
+                 f"aya ho toh '≈ / approx / ek source ke mutabik' + source domain likho — "
+                 f"single snippet ko PAKKA mat bolo (do source ho toh dono ka match batao). "
+                 f"({lang_hint()})")
     ans = clean_llm(call_llm(
         pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
         f"AB TAK CHAT (dohrao MAT — alag angle se judo): [{recent}] "
@@ -2260,6 +2269,27 @@ def swarm_sandbox(task, n=3, attachments=None):
     # 🔀 STEP-3: MERGE — teeno panel MILKE final mature deliverable
     final = ''
     answered = [pp for pp in parts if str(pp.get('answer') or '').strip()]
+    if parts and not answered and (pre_res or att_txt or _kb):
+        # u46 ladder: panels timeout/fail → EK fast call (diya hua real data) → tabhi honest
+        try:
+            _fx = ThreadPoolExecutor(max_workers=1)
+            try:
+                _fb = str(_fx.submit(call_llm, [
+                    {'role': 'system', 'content':
+                     'Seedha RESULT do (numbered points), sirf diya gaya data use karo, '
+                     'blaa-blaa nahi; number approx/source ke saath; na pata ho toh '
+                     '"pakka nahi pata".'},
+                    {'role': 'user', 'content':
+                     'TASK: ' + str(task) + (pre_res or '') + (att_txt or '') +
+                     (('\nCOLONY KB: ' + '; '.join(str(k)[:120] for k in _kb[:6]))
+                      if _kb else '')}],
+                    max_tokens=380, lane='interactive').result(timeout=18) or '')[:1200]
+            finally:
+                _fx.shutdown(wait=False)
+            if _fb and not _meta_bad(_fb) and not _gib(_fb):
+                answered = [{'agent': 'COLONY FAST', 'answer': _fb}]
+        except Exception:
+            pass
     if parts and not answered:
         final = ('Colony ke panels abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
                  'bina jhoot ke! Thodi der baad phir se chalo 🙏')
