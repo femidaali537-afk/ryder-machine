@@ -2908,8 +2908,16 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
         except Exception:
             pass
     if parts and not answered:
+        # u68: EXACT reason (andeze se debug nahi) + structured log
+        _nw = len([pp for pp in parts if str(pp.get('agent', '')).startswith('W')])
+        _reason = 'reason: workers_%d_sab_khale + merge_empty = provider_empty/timeout' % _nw
+        try:
+            log_error('swarm_fallback', 'task=%s parts=%d answered=0 | %s'
+                      % (str(task)[:60], len(parts), _reason))
+        except Exception:
+            pass
         final = ('Colony ke panels abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
-                 'bina jhoot ke! Thodi der baad phir se chalo 🙏')
+                 'bina jhoot ke! Thodi der baad phir se chalo 🙏 (' + _reason + ')')
     elif answered and time.time() - t0 < 85:
         joined = '\n\n'.join(f"[{pp['agent']}] {pp['answer']}" for pp in answered)
         _skbm = ''

@@ -15,6 +15,38 @@ import threading as _th
 _SW_LOCK = _th.Lock()
 _SW_JOB = {'active': False, 'id': None}
 _SW_JOBS = {}      # jid -> result (done:False → done:True)
+BOOT_ID = __import__('uuid').uuid4().hex[:8]   # u68: restart/deploy detect (status+version me)
+_JOBS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobs.json')
+
+
+def _jobs_load():
+    try:
+        with open(_JOBS_FILE, encoding='utf-8') as _f:
+            _d = json.load(_f)
+        return _d if isinstance(_d, dict) else {}
+    except Exception:
+        return {}
+
+
+_SW_PERSISTED = _jobs_load()   # u68: finished jobs crash-restart par bache (deploy = fresh FS + auto-resubmit)
+
+
+def _jobs_save(jid, data):
+    """Atomic write (tmp → os.replace) — finished result disk par (cap last20)."""
+    try:
+        _d = dict(_SW_PERSISTED)
+        _d[str(jid)[:40]] = {k: data.get(k) for k in
+                             ('done', 'ok', 'final', 'err', 'stage', 'contributions') if k in data}
+        _ks = sorted(_d)[-20:]
+        _d = {k: _d[k] for k in _ks}
+        _tmp = _JOBS_FILE + '.tmp'
+        with open(_tmp, 'w', encoding='utf-8') as _f:
+            json.dump(_d, _f, ensure_ascii=False)
+        os.replace(_tmp, _JOBS_FILE)
+        _SW_PERSISTED.clear()
+        _SW_PERSISTED.update(_d)
+    except Exception:
+        pass
 def _boot():
     try: engine.start()
     except Exception as _e: print('boot error:', _e)
@@ -1333,7 +1365,7 @@ async function runSwarm(which){
   }
   if (!jid) { fail('Network issue — thodi der baad try karo 🙏'); return; }
   let r = null;
-  let resubbed = false;   // u54: deploy-restart pe job mar jaye → EK baar auto-resubmit
+  let resubN = 0;   // u68:3 baar auto-resubmit (deploy window survive) — pehle field-mismatch se ZERO chalta tha!
   const STAGE_TXT = {scan: '🌐 colony scan ho rahi hai (3000 agents)…',
                      research: '🔍 internet research chal rahi hai…',
                      route: '🧭 router angles tod raha hai…',
@@ -1349,10 +1381,16 @@ async function runSwarm(which){
       const ct = (resp.headers.get('content-type') || '');
       if (resp.ok && ct.includes('json')) st = await resp.json();
     } catch (e) {}
-    if (st && st.ok === false && /job nahi mila/i.test(String(st.error || '')) && !resubbed) {
-      const jr = await j2('/api/swarm', body);
-      if (jr && jr.ok && jr.job) { resubbed = true; jid = jr.job; continue; }
-      // resubmit POST bhi503 me fail → flag FALSE rehta hai → agli poll (2s) pe phir try
+    const stErr = String((st && (st.err || st.error)) || '');   // u68: response field = err (st.error = DEAD check!)
+    if (st && st.ok === false && /job nahi mila|restart/i.test(stErr)) {
+      if (resubN < 3) {                                         // u68: deploy window survive (3 tries)
+        resubN++;
+        const jr = await j2('/api/swarm', body);
+        if (jr && jr.ok && jr.job) { jid = jr.job; continue; }
+        st = null;   // POST fail (deploy chal raha) → miss ko r MAT banao, poll chalate raho
+      } else {
+        r = st; break;   //3 resubmit fail → honest error dikhao
+      }
     }
     if (st && !st.done && st.stage && STAGE_TXT[st.stage]) {
       const el = $(tid); if (el) el.innerHTML = '🏝️ ' + STAGE_TXT[st.stage] + '<span class="cursor"></span>';
@@ -1679,6 +1717,10 @@ def swarm_post():
             _SW_JOBS[jid].update({'done': True, 'ok': False, 'err': str(e)[:200],
                                   'final': ''})
         finally:
+            try:
+                _jobs_save(jid, _SW_JOBS.get(jid) or {})   # u68: done → disk (restart me na kho jaye)
+            except Exception:
+                pass
             with _SW_LOCK:
                 _SW_JOB['active'] = False
 
@@ -1692,8 +1734,13 @@ def swarm_status():
     with _SW_LOCK:
         j = _SW_JOBS.get(jid)
         if not j:
-            return jsonify({'done': True, 'ok': False,
-                            'err': 'job nahi mila (server restart hua?) — dobara bhejo 🙏'})
+            pj = _SW_PERSISTED.get(jid)               # u68: crash-restart se bacha finished job?
+            if pj:
+                out = dict(pj)
+                out['recovered'] = True
+                return jsonify(out)
+            return jsonify({'done': True, 'ok': False, 'boot': BOOT_ID,
+                            'err': 'job nahi mila (server restart/deploy hua?) — dobara bhejo 🙏'})
         out = dict(j)
         if j.get('done') and len(_SW_JOBS) > 8:      # cleanup old done jobs
             for k in list(_SW_JOBS):
@@ -2110,7 +2157,8 @@ def version():
     except Exception:
         pass
     return jsonify({'commit': commit, 'runtime': 'python 🐍', 'uptime': round(time.time() - START, 1),
-                    'booted': bool(engine.state.get('agents')), 'msg': 'poora system Python me!'})
+                    'boot': BOOT_ID, 'booted': bool(engine.state.get('agents')),
+                    'msg': 'poora system Python me!'})
 
 @app.route('/api/ideas')
 def ideas_feed():
