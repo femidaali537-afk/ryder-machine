@@ -2667,6 +2667,34 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                          'Thoda detail me likho (jaise "3 saving tips" ya "earning plan '
                          'banao") — batate hi 3000 agents ka colony turant jut jayega 🏝️',
                 'ms': 0, 'truncated': False, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
+    # u69: CHIT-CHAT bypass — "How are you" jaise social sawal poora swarm NAHI jhehte
+    # (workers trivia-MCQ likh dete the + W-label leak). Seedha quick conversational reply.
+    if len(task) <= 60 and re.match(
+            r'^(?:hi+(?:\s+there)?|hello+(?:\s+there)?|hey+(?:\s+there)?|yo|hola|namaste|namaskar|salam|'
+            r'how\s*(?:are|r)\s*(?:u|you)(?:\s+doing)?(?:\s+today)?|how\s*are\s*you|hows?\s*it\s*going|'
+            r"what'?s\s*up|wassup|"
+            r'good\s*(?:morning|afternoon|evening|night)|'
+            r'kaise\s*(?:ho|aap)|theek\s*ho|thik\s*ho|kya\s*haal|sab\s*(?:theek|thik)\s*(?:hai|ho)|'
+            r'thank(?:s| you)?|shukriya|dhanyavaad|dhanyavad|'
+            r'bye(?:\s*bye)?|tata|goodbye|'
+            r'i\s*love\s*you|miss\s*you|how\s*do\s*you\s*do|what\s*up)'
+            r'[\s!.?\u2026]*$', task, re.I):
+        _stage('merge')
+        try:
+            _stq = str(call_llm(
+                'Tum COLONY ho — dostana Hinglish,1-2 short lines, koi list/label/structure nahi. '
+                'User ne greeting/poochi: "' + task + '" — uska seedha natural jawab do '
+                '(haal-chaal, phir poochho kya madad chahiye). (' + lang_hint() + ')',
+                220, lane='interactive')).strip()
+        except Exception:
+            _stq = ''
+        _stq = clean_llm(_stq) or ''
+        if not _stq or _meta_bad(_stq) or _gib(_stq):
+            _stq = ('Main bilkul theek hun, shukriya! 🏝️ Aap batao — aaj kya kaam hai? '
+                    'Koi plan/tips chahiye toh seedha likho, colony turant jut jayega 🙌')
+        return {'ok': True, 'task': task, 'plan': [], 'parts': [], 'final': _stq,
+                'ms': int((time.time() - t0) * 1000), 'truncated': False,
+                'smalltalk': True, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
     from concurrent.futures import ThreadPoolExecutor
 
     # 📎 attachments: TEXT files = panels ko context me; images/videos = honest note
@@ -3018,6 +3046,10 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
         final += ('\n\n📎 Note: ' + ', '.join(non_text) +
                   ' — colony me abhi vision/video processing NAHI (sach: dekh nahi sakte). '
                   'TEXT files hi padhe ja sakte hain 🙏')
+    # u69: WORKER-LABEL leak — "W5:Arjun: ..." prefix hatao, content rakho (defense-in-depth)
+    if final and re.search(r'\bW\d{1,2}\s*:\s*[A-Za-z][A-Za-z0-9 _-]{0,30}:', str(final)):
+        final = re.sub(r'(?m)^[\u25ac\u25aa\u2022*#\s]*W\d{1,2}\s*:\s*[^:\n]{1,40}:\s*',
+                       '', str(final)).strip()
     # u54: PANEL-LEAK post-guard — weak model "Panel A:" structure chhod deta hai
     if final and re.search(r'\bPanel\s+[A-Z]\s*[:\-]', str(final)):
         try:
