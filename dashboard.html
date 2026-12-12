@@ -301,6 +301,13 @@
   .run-btn:hover { opacity:.92; }
   @media (max-width:760px){ .starters { grid-template-columns:1fr; } }
 </style>
+<style id="u49-sandbox-only">
+  /* u49: DASHBOARD = SIRF EK SANDBOX — menu + saare other pages hata diye */
+  #sidebar, .tabbar, .drawer-backdrop, #menu-btn, #tab-more { display:none !important; }
+  .page { display:none !important; }
+  #p-sandbox { display:block !important; }
+  .main { padding-bottom:30px !important; }
+</style>
 </head>
 <body>
 <div class="orb-bg orb1"></div>
@@ -771,6 +778,7 @@ function toast(msg, ok){
 
 const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', sandbox:'🏝️ COLONY SANDBOX', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
 function showPage(pg){
+  pg = 'sandbox';   // u49: dashboard = sirf Sandbox — kahi aur jaana hi nahi
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.tabbar .tab').forEach(x => x.classList.remove('active'));
@@ -834,6 +842,7 @@ function drawSpark(id, key, color){
 }
 
 async function refreshAll(){
+  return;   // u49: sandbox-only dashboard — koi extra page/polling nahi (clock alag chalta hai)
   try {
     // ⚡ PARALLEL fetch — pehle SEQUENTIAL tha (on-chain slow = SAB khaali dikhta tha!)
     const [st, ch, fw, bk, es, c, cp, ops, ks, ms, tk, ca, stt] = await Promise.all([
