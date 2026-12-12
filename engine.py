@@ -1889,6 +1889,17 @@ def ans_eq(truth, out):
         return True
     if len(ans) >= 4:
         return ans in o or (len(o) >= 4 and o in ans)
+    if len(ans) == 1 and ans in 'abcd':
+        # u66 MC-letter sols: 'b.' / '(b)' / '**b**' / 'answer is b' — 'a' = article-FP guarded
+        kw = re.findall(r'(?:answer|option|choice|jawab)\s*(?:is|:|=)?\s*\(?([a-d])\)?', o)
+        if kw:
+            return str(kw[-1]) == ans
+        m0 = re.match(r'^[\(\*]*\s*([a-d])[\.\)\*\s]', o)
+        if m0:
+            return m0.group(1) == ans
+        if ans != 'a':
+            return bool(re.search(r'(?<![\w])' + ans + r'(?![\w])', o))
+        return False
     return bool(re.search(r'(?<![\w.])' + re.escape(ans) + r'(?![\w.])', o))
 
 
