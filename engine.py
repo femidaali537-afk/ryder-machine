@@ -1736,6 +1736,200 @@ def eval_run(bench_id):
             'score': score, 'evalOnly': True, 'detail': detail}
 
 
+def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
+    """🧪 CODE BENCH (LCB-style stdin/stdout): pass@1 + pass@4 — program CHALAO, output match."""
+    import os as _os
+    state.setdefault('world', {})
+    state['world'].setdefault('llmStats', {})
+    path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'eval_sets', bench_id + '.jsonl')
+    if not _os.path.exists(path):
+        return {'ok': False, 'err': 'eval_sets/' + bench_id + '.jsonl nahi mila'}
+    items = []
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        items.append(json.loads(line))
+                    except Exception:
+                        pass
+    except Exception as ex:
+        return {'ok': False, 'err': str(ex)[:80]}
+    items = [it for it in items if it.get('cat') == 'code'][:n_items]
+    if not items:
+        return {'ok': False, 'err': 'code items nahi mile'}
+    passed1 = passed_any = 0
+    detail = []
+    for it in items:
+        try:
+            tests = json.loads(it.get('tests') or '[]')[:3]
+        except Exception:
+            tests = []
+        if not tests:
+            detail.append({'id': str(it.get('id')), 'ok': False, 'note': 'no tests'})
+            continue
+        attempts = []
+        for _s in range(samples):
+            raw = str(call_llm(
+                'Tum COMPETITIVE PROGRAMMER ho. PROBLEM:\n' + str(it.get('question', ''))[:1500] +
+                '\n\nEk COMPLETE Python program likho jo stdin se input padhta hai aur output '
+                'karta hai. SIRF code (```python```). (' + lang_hint() + ')',
+                900, lane='interactive')) or ''
+            prog = _extract_code(raw)
+            if not prog:
+                attempts.append(False)
+                continue
+            ok_all = True
+            for tc in tests:
+                try:
+                    p = subprocess.run(['python3', '-c', str(prog)[:6000]],
+                                       input=str(tc.get('input', '')),
+                                       capture_output=True, text=True, timeout=6)
+                    if (p.stdout or '').strip() != str(tc.get('output', '')).strip():
+                        ok_all = False
+                        break
+                except Exception:
+                    ok_all = False
+                    break
+            attempts.append(ok_all)
+            if ok_all:
+                break
+        p1 = bool(attempts and attempts[0])
+        p4 = bool(any(attempts))
+        passed1 += p1
+        passed_any += p4
+        detail.append({'id': str(it.get('id')), 'pass@1': p1, 'pass@4': p4})
+    n = len(items)
+    score = round(100.0 * passed1 / n)
+    state.setdefault('evalResults', {})[bench_id] = {
+        't': now(), 'n': n, 'passed': passed1, 'score': score,
+        'passAt4': round(100.0 * passed_any / n),
+        'note': 'CODE eval — real stdin/stdout run (pass@1/pass@4)!'}
+    return {'ok': True, 'bench': bench_id, 'n': n, 'passAt1': passed1,
+            'passAt4': passed_any, 'score': score, 'evalOnly': True, 'detail': detail}
+
+
+def arc_synthesize(task, max_tries=4):
+    """🧩 ARC PROGRAM SYNTHESIS (roadmap #3): def transform(grid) — train pairs par100%
+    match NAHI toh test output kabhi submit nahi. Feedback loop ke saath retry."""
+    state.setdefault('world', {})
+    state['world'].setdefault('llmStats', {})
+    train = (task or {}).get('train') or []
+    if not train:
+        return {'ok': False, 'err': 'train pairs nahi'}
+    train_lit = repr([[t.get('input'), t.get('output')] for t in train])
+    fb = ''
+    for t in range(max_tries):
+        prompt = ('Tum ARC-AGI PROGRAM SYNTHESIS expert ho. Ek `def transform(grid):` likho jo '
+                  'har TRAIN example par EXACT output de (100% match = zaroori). (' + lang_hint() + ')\n'
+                  'TRAIN (input → output): ' + json.dumps([[x.get('input'), x.get('output')] for x in train])[:1800] +
+                  ('\nPEHLI TRY FAIL HUI — feedback: ' + fb[:400] if fb else '') +
+                  '\nSIRF python code (```python```) — def transform(grid) naam se.')
+        raw = str(call_llm(prompt, 800, lane='interactive')) or ''
+        code = _extract_code(raw)
+        if not code or 'def transform' not in code:
+            fb = 'def transform(grid) missing ya code extract nahi hua'
+            continue
+        script = ('import json\nTRAIN = ' + train_lit + '\n' + code + """
+def _check():
+    for i, (inp, out) in enumerate(TRAIN):
+        got = transform([row[:] for row in inp])
+        if got != out:
+            print("PAIR", i, "FAIL")
+            print("GOT", json.dumps(got))
+            print("WANT", json.dumps(out))
+            raise SystemExit(1)
+    print("ALL PASS")
+_check()
+""")
+        r = run_verify_code(script, timeout=8)
+        if r.get('ok') and 'ALL PASS' in str(r.get('out', '')):
+            return {'ok': True, 'code': code, 'tries': t + 1}
+        fb = str(r.get('out'))[:400] or ('ran=' + str(r.get('ran')))
+    return {'ok': False, 'tries': max_tries, 'fb': str(fb)[:200]}
+
+
+def eval_arcagi2(n_tasks=8):
+    """🎯 ARC-AGI-2 official-style: synth train100% → test grid pixel-match = pass@1."""
+    import os as _os
+    import random as _rnd
+    d = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'eval_sets', 'arcagi2')
+    if not _os.path.isdir(d):
+        return {'ok': False, 'err': 'eval_sets/arcagi2 nahi (pehle download!)'}
+    files = [f for f in _os.listdir(d) if f.endswith('.json')]
+    if not files:
+        return {'ok': False, 'err': 'arcagi2 khali'}
+    _rnd.seed(7)
+    _rnd.shuffle(files)
+    files = files[:n_tasks]
+    passed = 0
+    detail = []
+    for fn in files:
+        try:
+            with open(_os.path.join(d, fn), encoding='utf-8') as f:
+                task = json.load(f)
+        except Exception:
+            continue
+        r = arc_synthesize(task)
+        if not r.get('ok'):
+            detail.append({'id': fn[:12], 'ok': False, 'stage': 'synth'})
+            continue
+        test = (task.get('test') or [{}])[0]
+        try:
+            script = ('import json\nGRID = ' + repr(test.get('input')) + '\n' + str(r['code']) +
+                      '\nprint(json.dumps(transform([row[:] for row in GRID])))')
+            p = subprocess.run(['python3', '-c', str(script)[:6000]],
+                               capture_output=True, text=True, timeout=6)
+            got = (p.stdout or '').strip()
+            want = json.dumps(test.get('output'))
+            ok = got == want
+        except Exception:
+            ok = False
+        passed += bool(ok)
+        detail.append({'id': fn[:12], 'ok': bool(ok)})
+    n = len(detail) or 1
+    score = round(100.0 * passed / n)
+    state.setdefault('evalResults', {})['arcagi2'] = {
+        't': now(), 'n': len(detail), 'passed': passed, 'score': score,
+        'note': 'ARC-AGI-2 program synthesis (train100% gate → test pixel-match)'}
+    return {'ok': True, 'bench': 'arcagi2', 'n': len(detail), 'passed': passed,
+            'score': score, 'evalOnly': True, 'detail': detail}
+
+
+_EVAL = {'next': 0.0, 'i': 0, 'running': False}
+
+
+def eval_nightly_tick():
+    """🌙 AUTO-EVAL (roadmap #2): har2h EK held-out public bench round-robin bg me —
+    official baseline LIVE rehti hai (campaign loop se call hota hai)."""
+    try:
+        if time.time() < float(_EVAL.get('next') or 0) or _EVAL.get('running'):
+            return
+        _EVAL['next'] = time.time() + 2 * 3600
+        _EVAL['running'] = True
+        benches = ['gpqa_diamond', 'math500', 'livecodebench', 'arcagi2', 'sample_logic']
+        bench = benches[_EVAL['i'] % len(benches)]
+        _EVAL['i'] += 1
+
+        def _go(b=bench):
+            try:
+                if b == 'livecodebench':
+                    eval_code_run(b, n_items=4, samples=2)
+                elif b == 'arcagi2':
+                    eval_arcagi2(n_tasks=4)
+                else:
+                    eval_run(b)
+                log_error('nightly_eval', 'ran ' + b)
+            except Exception as ex:
+                log_error('nightly_eval', ex)
+            finally:
+                _EVAL['running'] = False
+        threading.Thread(target=_go, daemon=True).start()
+    except Exception:
+        pass
+
+
 def weakest_bench(a):
     """Agent ka SABSE KAMZOR benchmark — wahan sabse zyada improvement!"""
     bb = a.get('benchBest') or {}
@@ -1862,6 +2056,10 @@ def training_campaign():
                     say(pick(state['agents']), f"🎖️ TRAINING CAMPAIGN: {r['trained']} agents trained! Top: {top['agent']} {top['bench']} {top['score']}/100", 'train')
         except Exception as e:
             log_error('campaign', e)
+        try:
+            eval_nightly_tick()   # 🌙 roadmap#2: auto held-out eval (2h round-robin)
+        except Exception:
+            pass
         time.sleep(150)   # har 150 sec —1-3 agents (LLM providers ko rest!)
 
 

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""🌙 NIGHTLY EVAL — REAL public held-out sets (roadmap #2, Step-1 baseline!).
+
+Benches:
+  sample_logic    — mera sample (sanity)
+  gpqa_diamond    — GPQA-Diamond MCQ (100 items, mirror: ankner/gpqa)
+  math500         — MATH-500 competition math (AIME was gated → honest swap)
+  livecodebench   — LCB code: REAL stdin/stdout run → pass@1 + pass@4
+  arcagi2         — ARC-AGI-2: program-synthesis, train100% gate → test pixel-match
+
+Run: python3 nightly_eval.py   (history → eval_results.json, last50 rounds)
+Engine ka auto-tick (campaign loop) bhi har2h EK bench round-robin chalata hai.
+"""
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import engine  # noqa: E402
+
+t0 = time.time()
+res = {}
+
+
+def run(name, fn):
+    print('▶', name, flush=True)
+    s = time.time()
+    try:
+        r = fn()
+        res[name] = r
+        slim = {k: v for k, v in r.items() if k != 'detail'}
+        print('  →', json.dumps(slim)[:320], f'({round(time.time()-s)}s)', flush=True)
+    except Exception as e:
+        res[name] = {'ok': False, 'err': str(e)[:200]}
+        print('  ✗', str(e)[:200], flush=True)
+
+
+run('sample_logic', lambda: engine.eval_run('sample_logic'))
+run('gpqa_diamond', lambda: engine.eval_run('gpqa_diamond'))
+run('math500', lambda: engine.eval_run('math500'))
+run('livecodebench', lambda: engine.eval_code_run('livecodebench', n_items=6, samples=4))
+run('arcagi2', lambda: engine.eval_arcagi2(n_tasks=8))
+
+out = {'t': time.time(), 'ms': int((time.time() - t0) * 1000), 'results': res}
+here = os.path.dirname(os.path.abspath(__file__))
+p = os.path.join(here, 'eval_results.json')
+hist = []
+if os.path.exists(p):
+    try:
+        hist = json.load(open(p, encoding='utf-8'))
+    except Exception:
+        hist = []
+hist.append(out)
+with open(p, 'w', encoding='utf-8') as f:
+    json.dump(hist[-50:], f, indent=1)
+
+print('\n=== BASELINE SUMMARY ===')
+for k, v in res.items():
+    if isinstance(v, dict) and v.get('ok'):
+        extra = ''
+        if 'passAt4' in v:
+            extra = f" pass@4={v['passAt4']}/{v['n']}"
+        print(f"  {k:16s} score={v.get('score')}  n={v.get('n')}{extra}")
+    else:
+        print(f"  {k:16s} FAIL: {str(v)[:70]}")
+print('DONE in', round((time.time() - t0) / 60, 1), 'min → eval_results.json')
