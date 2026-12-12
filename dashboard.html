@@ -303,7 +303,7 @@
 </style>
 <style id="u49-sandbox-only">
   /* u49: DASHBOARD = SIRF EK SANDBOX — menu + saare other pages hata diye */
-  #sidebar, .tabbar, .drawer-backdrop, #menu-btn, #tab-more { display:none !important; }
+  #sidebar, .tabbar, .drawer-backdrop, #tab-more { display:none !important; }
   .page { display:none !important; }
   #p-sandbox { display:block !important; }
   .main { padding-bottom:30px !important; }
@@ -314,6 +314,10 @@
   .greeting { flex-direction:row !important; align-items:flex-start; justify-content:space-between; gap:12px !important; }
   .newchat { flex:none; padding:9px 15px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--txt); font-family:var(--mono); font-size:.74rem; cursor:pointer; transition:.15s; white-space:nowrap; }
   .newchat:hover { background:var(--panel2); border-color:rgba(232,236,244,.18); }
+  /* u53: chats menu + save */
+  #cmenu .cm-item { padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--panel); cursor:pointer; transition:.15s; }
+  #cmenu .cm-item:hover { background:var(--panel2); }
+  #cmenu.open { transform:translateX(0) !important; }
 </style>
 </head>
 <body>
@@ -359,11 +363,24 @@
 
   <main class="main">
     <div class="topbar">
-      <button class="btn ghost" id="menu-btn" style="display:none">☰</button>
+      <button class="btn ghost" id="menu-btn" title="Chats menu" onclick="toggleChatMenu()">☰</button>
       <h1 id="page-title">🏝️ <span class="grad">COLONY</span></h1>
       <div class="spacer"></div>
       <div class="chip g"><span class="pulse"></span> LIVE</div>
       <div class="chip">🕐 <b id="clock">--:--:--</b></div>
+    </div>
+
+    <!-- ═══ CHATS MENU (top-left ☰ drawer — saved chats) ═══ -->
+    <div id="cm-back" onclick="toggleChatMenu()" style="display:none;position:fixed;inset:0;background:rgba(2,4,10,.72);z-index:80;"></div>
+    <div id="cmenu" style="position:fixed;left:0;top:0;height:100vh;width:min(300px,86vw);background:#0a0e1c;border-right:1px solid var(--line);z-index:81;transform:translateX(-105%);transition:.24s;display:flex;flex-direction:column;">
+      <div style="padding:15px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);flex:none;">
+        <b style="font-family:var(--mono);font-size:.78rem;letter-spacing:.12em;">💬 CHATS</b>
+        <button class="btn ghost" style="padding:4px 10px" onclick="toggleChatMenu()">✕</button>
+      </div>
+      <div id="cm-list" style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="padding:12px;border-top:1px solid var(--line);flex:none;">
+        <button class="btn" style="width:100%;justify-content:center" onclick="swNewChat();toggleChatMenu();">＋ New Chat</button>
+      </div>
     </div>
 
     <!-- ═══ OVERVIEW ═══ -->
@@ -1010,11 +1027,73 @@ function escL(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,4000)
 function swScroll(){ const th = $('sw-thread'); if(th) th.scrollTop = th.scrollHeight; }
 function swIds(which){ return which==='home' ? {th:'ov-sw-thread', inp:'ov-sw-task'} : {th:'sw-thread', inp:'sw-task'}; }
 function swScroll(thId){ const th = $(thId); if(th) th.scrollTop = th.scrollHeight; }
+let CM_CHATS = [];
+try { CM_CHATS = JSON.parse(localStorage.getItem('colony_chats') || '[]'); } catch(e){ CM_CHATS = []; }
+let CM_CUR = null;
+function cmSave(){ try { localStorage.setItem('colony_chats', JSON.stringify(CM_CHATS.slice(0, 60))); } catch(e){} }
+function cmMsgsHTML(){
+  return Array.from(document.querySelectorAll('#sw-thread .sw-msg:not(.sw-typing)'))
+    .map(function(e){ return e.outerHTML; }).join('');
+}
+function cmPersistCurrent(){
+  const html = cmMsgsHTML();
+  if(CM_CUR == null){
+    if(!html) return;
+    CM_CUR = 'c' + Date.now();
+    CM_CHATS.unshift({ id:CM_CUR, title:'', ts:Date.now(), msgs:'' });
+  }
+  const c = CM_CHATS.find(function(x){ return x.id === CM_CUR; });
+  if(!c) return;
+  c.msgs = html;
+  if(!c.title){
+    const m = html.match(/sw-me">([^<]{1,70})/);
+    c.title = m ? m[1] : 'New chat';
+  }
+  c.ts = Date.now();
+  cmSave();
+}
+function cmOpen(id){
+  cmPersistCurrent();
+  const c = CM_CHATS.find(function(x){ return x.id === id; });
+  if(!c) return;
+  document.querySelectorAll('#sw-thread .sw-msg').forEach(function(x){ x.remove(); });
+  $('sw-thread').insertAdjacentHTML('beforeend', c.msgs);
+  CM_CUR = id; swState = { msgId:0 };
+  const th = $('sw-thread'); th.scrollTop = th.scrollHeight;
+  toggleChatMenu();
+}
+function cmDelete(id, ev){
+  ev.stopPropagation();
+  CM_CHATS = CM_CHATS.filter(function(x){ return x.id !== id; });
+  if(CM_CUR === id) CM_CUR = null;
+  cmSave(); cmRender();
+}
+function cmRender(){
+  const el = $('cm-list'); if(!el) return;
+  el.innerHTML = CM_CHATS.length ? CM_CHATS.map(function(c){
+    const dd = new Date(c.ts);
+    const t = dd.toLocaleDateString('en-GB', {day:'2-digit', month:'short'}) + ' ' + dd.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+    return '<div class="cm-item" onclick="cmOpen(\'' + c.id + '\')">'
+      + '<div style="font-size:.82rem;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escL(c.title || 'New chat') + '</div>'
+      + '<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.62rem;color:var(--dim);"><span>' + t + '</span>'
+      + '<span onclick="cmDelete(\'' + c.id + '\',event)" style="cursor:pointer;padding:04px;" title="Delete">🗑</span></div></div>';
+  }).join('') : '<div style="color:var(--dim);font-size:.78rem;padding:14px;line-height:1.6;">Abhi koi saved chat nahi — naya chat chalao, har chat apne aap save hogi 🗂️</div>';
+}
+function toggleChatMenu(){
+  const m = $('cmenu'), b = $('cm-back'); if(!m) return;
+  const open = !m.classList.contains('open');
+  if(open){ cmRender(); m.classList.add('open'); b.style.display = 'block'; }
+  else { m.classList.remove('open'); b.style.display = 'none'; }
+}
+window.addEventListener('beforeunload', cmPersistCurrent);
 function swNewChat(){
-  document.querySelectorAll('#sw-thread .sw-msg').forEach(x => x.remove());
+  cmPersistCurrent();
+  document.querySelectorAll('#sw-thread .sw-msg').forEach(function(x){ x.remove(); });
   const i = $('sw-task'); if(i){ i.value=''; i.focus(); }
   swState = { msgId:0 };
   const at = $('sw-atts'); if(at){ at.style.display='none'; at.innerHTML=''; }
+  CM_CUR = null;
+  toast('New chat — purani chat save ho gayi ✅', true);
 }
 function swFill(which, text){ const i = $(swIds(which).inp); if(i){ i.value = text; i.focus(); } }
 let swAtts = [];
@@ -1060,6 +1139,7 @@ async function runSwarm(which){
   ub += '</div>';
   th.insertAdjacentHTML('beforeend', ub);
   inp.value = '';
+  cmPersistCurrent();
   const tid = 'sw-typing-' + which + '-' + Date.now();
   th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ colony 3000 agents kaam kar rahe hain… (30–90s — free providers vary)</div>');
   swScroll(ids.th);
@@ -1074,6 +1154,7 @@ async function runSwarm(which){
     window._swBusy = false;
     const tip0 = $(tid); if(tip0) tip0.remove();
     th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL(msg) + '</div></div>');
+    cmPersistCurrent();
     swScroll(ids.th);
   };
   let jid = null;
@@ -1112,6 +1193,7 @@ async function runSwarm(which){
   const h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;white-space:pre-wrap;">' + escL(r.final || '...') + '</div></div>';
   th.insertAdjacentHTML('beforeend', h);
   swScroll(ids.th);
+  cmPersistCurrent();
   toast(String(r.final || '').includes('pakka nahi pata') ? 'Colony ne sach bataya 🙏' : 'Colony ne best result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
