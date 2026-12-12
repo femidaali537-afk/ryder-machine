@@ -243,7 +243,17 @@ def _safe(t, n=600):
     return t[:n]
 
 
+_AUTO_CHAT = {'t': 0.0}
+
+
 def say(agent, text, vibe='action'):
+    # u47 flood-control: autonomous chatter (idea/earn/action/work…) max ~8/min —
+    # GOD/reply (interactive) hamesha chhote. Warna reply1 min me scroll out ho jata tha.
+    if vibe not in ('reply', 'god'):
+        _gt = time.time()
+        if _gt - _AUTO_CHAT['t'] < 7.0:
+            return text
+        _AUTO_CHAT['t'] = _gt
     state['msgId'] += 1
     state['chat'].append({'id': state['msgId'], 't': now(), 'agent': agent.get('name', '?'),
                           'aid': agent.get('id', '?'), 'color': agent.get('color', '#888'),
@@ -1925,6 +1935,16 @@ def agent_smart_answer(agent, question, personality=True):
             # garbage output = ctx ME MAT DO — ulti-seedhi baat YAHIN se aati thi!
         except Exception:
             pass
+    # u47: latest/price/stat = DOOSRA query se cross-check (SECRET — reply me kabhi nahi)
+    if actionish and re.search(r'latest|price|stat|abhi|news|current|kitna', q_low):
+        try:
+            _h2 = web_search(str(question)[:80] + ' today', 3) or []
+            if _h2:
+                ctx += ('\n[SECRET DATA2 — cross-check; reply me ye lines kabhi mat dohrao] ' +
+                        ' | '.join(f"{str(h.get('title') or '')[:70]} "
+                                   f"({str(h.get('url') or '')[:55]})" for h in _h2[:3]))
+        except Exception:
+            pass
     # 🧠 DEEP REASONING — sirf COMPLEX sawaal pe extra soch-step (simple = fast!)
     q_l = str(question).lower()
     if len(str(question)) > 90 or re.search(r'\b(why|how|explain|compare|difference|should|kaise|kyun|kyu|versus| vs )\b', q_l):
@@ -2085,10 +2105,19 @@ def _god_responders(question, n=4):
             log_error('god_respond', e)
 
 
-def swarm_sandbox(task, n=3, attachments=None):
+def swarm_sandbox(task, n=3, attachments=None, progress=None):
     """🏝️ COLONY MODE: POORA3000-agent colony SCAN → top voices →3 parallel PANELS →
-    mature honest merged result. (u40: 'sare3000 combine hokar result de')"""
+    mature honest merged result. (u40: 'sare3000 combine hokar result de')
+    u47: progress dict = {'stage': scan/research/panels/merge/done} live update."""
     t0 = time.time()
+
+    def _stage(st):
+        try:
+            if progress is not None:
+                progress['stage'] = st
+        except Exception:
+            pass
+    _stage('scan')
     task = str(task or '')[:600].strip()
     if not task:
         return {'ok': False, 'error': 'empty task'}
@@ -2201,24 +2230,47 @@ def swarm_sandbox(task, n=3, attachments=None):
                   f'\U0001f3a7 Top {scan["voices"]} diverse voices select (brain/skill/task-match)',
                   f'\U0001f9e9 {max(1, n)} panels parallel → mature honest merge']
 
-    # 🌐 u45: ACTION task = PEHLE asli internet research (3000 agents ka kaam ASLI data pe)
+    # 🌐 u45: ACTION/QUESTION task = PEHLE asli internet research (u47: broader + dual-query)
     pre_res = ''
-    if (re.search(r'research|banao|dhundho|khojho|download|check|verify|latest|kitna|kaun',
-                  task.lower()) and time.time() - t0 < 10):
+    if (re.search(r'research|banao|dhundho|khojho|download|check|verify|latest|kitna|kaun|'
+                  r'kya hai|kyun|kyu|kaise|why|how|what|price|news',
+                  task.lower()) and time.time() - t0 < 8):
+        _stage('research')
         try:
             _rx = ThreadPoolExecutor(max_workers=1)
             try:
-                hits = _rx.submit(web_search, task[:90], 4).result(timeout=10) or []
+                hits = _rx.submit(web_search, task[:90], 4).result(timeout=9) or []
             finally:
                 _rx.shutdown(wait=False)
-            if hits:
-                pre_res = ('\nASLI INTERNET DATA (abhi research hua — isi real data pe '
-                           'kaam karo, bina jaane mat bolo):\n' + '\n'.join(
-                    f"- {str(h.get('title') or '')[:90]} ({str(h.get('url') or '')[:80]})"
-                    for h in hits[:4]))
+            # u47 dual-query: cross-check ke liye DOOSRA alag query (latest/price = sach ke paas)
+            hits2 = []
+            if re.search(r'latest|price|stat|abhi|news|current|kitna', task.lower()):
+                try:
+                    _rx2 = ThreadPoolExecutor(max_workers=1)
+                    try:
+                        hits2 = _rx2.submit(web_search, task[:70] + ' today', 3).result(timeout=8) or []
+                    finally:
+                        _rx2.shutdown(wait=False)
+                except Exception:
+                    hits2 = []
+            seen = set()
+            lines = []
+            for h in (list(hits) + list(hits2)):
+                u = str(h.get('url') or '')[:80]
+                if u and u in seen:
+                    continue
+                seen.add(u)
+                lines.append(f"- {str(h.get('title') or '')[:90]} ({u})")
+                if len(lines) >= 6:
+                    break
+            if lines:
+                pre_res = ('\nASLI INTERNET DATA (do queries se — cross-check kiya; isi real '
+                           'data pe kaam karo, number approx rakho, bina jaane mat bolo):\n' +
+                           '\n'.join(lines))
         except Exception:
             pre_res = ''
 
+    _stage('panels')
     # 🧩 STEP-2: PANELS —3 parallel calls, har panel =8 voices ka collective perspective
     panels = []
     psize = max(1, (len(sel) + n - 1) // max(1, n))
@@ -2266,6 +2318,7 @@ def swarm_sandbox(task, n=3, attachments=None):
                               ('…' if len(vnames) > 8 else ''),
                       'answer': ans, 'ms': int((time.time() - pt) * 1000)})
 
+    _stage('merge')
     # 🔀 STEP-3: MERGE — teeno panel MILKE final mature deliverable
     final = ''
     answered = [pp for pp in parts if str(pp.get('answer') or '').strip()]
@@ -2353,6 +2406,7 @@ def swarm_sandbox(task, n=3, attachments=None):
         final += ('\n\n📎 Note: ' + ', '.join(non_text) +
                   ' — colony me abhi vision/video processing NAHI (sach: dekh nahi sakte). '
                   'TEXT files hi padhe ja sakte hain 🙏')
+    _stage('done')
     return {'ok': True, 'task': task, 'plan': plan_lines, 'parts': parts,
             'final': final, 'scan': scan,
             'ms': int((time.time() - t0) * 1000),

@@ -619,6 +619,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           <input class="in" id="gd-msg" placeholder="🎤 GOD — kuch bolo (result milega)... ya 'sare agents' bolo = poora colony!" style="flex:1; min-width:240px;" onkeydown="if(event.key==='Enter'){event.preventDefault();sendGodChat();}">
           <button class="btn" onclick="sendGodChat()">🎤 BHEJO</button>
         </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+          <button class="mode-pill" id="cc-filter" style="cursor:pointer" onclick="toggleChatFilter()">🔇 sirf GOD + replies</button>
+          <span class="sub" style="opacity:.6;font-size:.78rem;">baaki agents ka live work feed = chup-chaap kaam kar raha hai</span>
+        </div>
         <div class="term" id="chat-feed" style="max-height:600px;"></div>
       </div>
     </section>
@@ -668,7 +672,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div class="card">
         <div style="display:flex; gap:9px; flex-wrap:wrap;">
           <input class="in" id="pc-agent" value="Maya" style="max-width:180px;">
-          <input class="in" id="pc-msg" placeholder="aapka message..." style="flex:1; min-width:220px;">
+          <input class="in" id="pc-msg" placeholder="aapka message... (Enter = send)" style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter'){event.preventDefault();sendPersonal();}">
           <button class="btn" onclick="sendPersonal()">💌 BHEJO</button>
         </div>
         <div class="term" id="pc-out" style="margin-top:14px; max-height:450px;"><div class="ln"><span class="arrow">&gt;</span> personal chat ready — agent ka naam likho aur bhejo!<span class="cursor"></span></div></div>
@@ -989,7 +993,7 @@ async function refreshAll(){
   try {
     // ⚡ PARALLEL fetch — pehle SEQUENTIAL tha (on-chain slow = SAB khaali dikhta tha!)
     const [st, ch, fw, bk, es, c, cp, ops, ks, ms, tk, ca, stt] = await Promise.all([
-      j('/api/stats'), j('/api/chat?limit=16'), j('/api/freewill'), j('/api/bank'),
+      j('/api/stats'), j('/api/chat?limit=200'), j('/api/freewill'), j('/api/bank'),
       j('/api/earn/status'), j('/api/course'), j('/api/control-plane'), j('/api/ops'),
       j('/api/llm-keys'), j('/api/god/mission'), j('/api/tasks'), j('/api/custom-apis'),
       j('/api/settings')
@@ -1019,13 +1023,19 @@ async function refreshAll(){
     if(window._chatTyping && Date.now() - (window._chatTypingAt||0) > 120000){
       window._chatTyping = '';              //2 min baad honest timeout
     }
-    const termHTML = (ch.messages||[]).map(m =>
-      '<div class="ln"><span class="who">' + esc(m.agent) + '</span> <span class="tag">[' + esc(m.vibe) + ']</span> <span class="arrow">&gt;</span> ' + esc(m.text) + '</div>'
-    ).join('')
-    + (window._chatTyping ? '<div class="ln"><span class="who">⏳</span> <span class="arrow">&gt;</span> ' + esc(window._chatTyping) + '<span class="cursor"></span></div>' : '')
-    + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
+    const line = m => '<div class="ln"><span class="who">' + esc(m.agent) + '</span> <span class="tag">[' + esc(m.vibe) + ']</span> <span class="arrow">&gt;</span> ' + esc(m.text) + '</div>';
+    const typingLine = window._chatTyping
+      ? '<div class="ln"><span class="who">⏳</span> <span class="arrow">&gt;</span> ' + esc(window._chatTyping) + '<span class="cursor"></span></div>' : '';
+    const termHTML = (ch.messages||[]).map(line).join('')
+      + typingLine + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
+    // u47: chat-feed FILTER — sirf GOD + reply (noise chup-chaap, kaam chalta rahe)
+    const msgsF = window._chatOnlyReplies
+      ? (ch.messages||[]).filter(m => m.vibe === 'reply' || m.vibe === 'god' || String(m.agent||'') === 'GOD 🙏')
+      : (ch.messages||[]);
+    const feedHTML = msgsF.map(line).join('')
+      + typingLine + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
     setHTML('ov-chat', termHTML);
-    setHTML('chat-feed', termHTML);
+    setHTML('chat-feed', feedHTML);
 
     setHTML('ov-status',
       '<div class="row"><b>🖥️ runtime</b> python 🐍 · mode ' + (st.mode||'llm') + '</div>' +
@@ -1123,6 +1133,12 @@ async function refreshAll(){
   } catch(e){ console.log('refresh err:', e); }
 }
 refreshAll();
+function toggleChatFilter(){
+  window._chatOnlyReplies = !window._chatOnlyReplies;
+  const b = $('cc-filter');
+  if(b){ b.textContent = window._chatOnlyReplies ? '🎯 sirf GOD + replies ON' : '🔇 sirf GOD + replies'; b.classList.toggle('on', !!window._chatOnlyReplies); }
+  refreshAll();
+}
 async function sendGodChat(){
   const t = ($('gd-msg') || {}).value || '';
   if(!t.trim()){ toast('pehle kuch likho! 🎤', false); return; }
@@ -1212,6 +1228,10 @@ async function runSwarm(which){
   }
   if (!jid) { fail('Network issue — thodi der baad try karo 🙏'); return; }
   let r = null;
+  const STAGE_TXT = {scan: '🌐 colony scan ho rahi hai (3000 agents)…',
+                     research: '🔍 internet research chal rahi hai…',
+                     panels: '🎙️ panels soch rahe hain…',
+                     merge: '🔀 final ban raha hai…'};
   for (let i = 0; i < 90; i++) {                 // poll 2s × 90 = max 3 min
     await new Promise(x => setTimeout(x, 2000));
     let st = null;
@@ -1220,6 +1240,9 @@ async function runSwarm(which){
       const ct = (resp.headers.get('content-type') || '');
       if (resp.ok && ct.includes('json')) st = await resp.json();
     } catch (e) {}
+    if (st && !st.done && st.stage && STAGE_TXT[st.stage]) {
+      const el = $(tid); if (el) el.innerHTML = '🏝️ ' + STAGE_TXT[st.stage] + '<span class="cursor"></span>';
+    }
     if (st && st.done) { r = st; break; }
   }
   window._swBusy = false;
@@ -1533,12 +1556,13 @@ def swarm_post():
 
     def _run():
         try:
-            out = r(task, attachments=atts)
+            out = r(task, attachments=atts, progress=_SW_JOBS[jid])   # u47: live stage
             out['ok'] = True
             out['done'] = True
-            _SW_JOBS[jid] = out
+            _SW_JOBS[jid].update(out)          # same dict — stage preserved + result add
         except Exception as e:
-            _SW_JOBS[jid] = {'done': True, 'ok': False, 'err': str(e)[:200], 'final': ''}
+            _SW_JOBS[jid].update({'done': True, 'ok': False, 'err': str(e)[:200],
+                                  'final': ''})
         finally:
             with _SW_LOCK:
                 _SW_JOB['active'] = False
