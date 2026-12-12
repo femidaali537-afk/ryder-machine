@@ -1,0 +1,238 @@
+{
+ "when": "2026-12-12 20:18:57",
+ "summary": {
+  "EXTRACTION-LOSS": 3,
+  "GENUINE-WRONG": 14,
+  "PASS-suspect-FP": 3
+ },
+ "ctrl_summary": {},
+ "projected": {
+  "passed_now": 2,
+  "n": 50,
+  "flip_rate": 3,
+  "proj_passed": 9,
+  "proj_score": 18
+ },
+ "records": [
+  {
+   "tag": "FAIL",
+   "id": "math-0",
+   "truth": "\\left( 3, \\frac{\\pi}{2} \\right)",
+   "raw": "$(3,\\ \\frac{\\pi}{2})$",
+   "out": "$(3,\\ \\frac{\\pi}{2})$",
+   "canon_out": "(3, ( pi )/(2))",
+   "canon_truth": "( 3, ( pi )/(2) )",
+   "bucket": "EXTRACTION-LOSS",
+   "ms": 7939
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-1",
+   "truth": "p - q",
+   "raw": "}^{\\infty} \\frac{1}{k^2}$ and $q = \\sum_{k=1}^{\\infty} \\frac{1}{k^3}$.\n\nLet me change variables. Let $n = j + k$ where $j \\geq 1, k \\geq 1$, so $n \\geq 2$. For a fixed $n$, the number of pairs $(j,k)$ with $j+k=n$, $j\\geq1$, $k\\geq1$ is $n-1$.\n\nSo the sum becomes $\\sum_{n=2}^{\\infty} \\frac{n-1}{n^3} = \\sum",
+   "out": "}^{\\infty} \\frac{1}{k^2}$ and $q = \\sum_{k=1}^{\\infty} \\frac{1}{k^3}$.\n\nLet me change variables. Let $n = j + k$ where $j \\geq 1, k \\geq 1$, so $n \\geq 2$. For a fixed $n$, the number of pairs $(j,k)$ with $j+k=n$, $j\\geq1$, $k\\geq1$ is $n-1$.\n\nSo th",
+   "canon_out": "}^{\\infty} (1)/(k^2) and q = \\sum_{k=1}^{\\infty} (1)/(k^3). let me change variables. let n = j + k w",
+   "canon_truth": "p - q",
+   "bucket": "GENUINE-WRONG",
+   "ms": 6372
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-2",
+   "truth": "\\frac{14}{3}",
+   "raw": "$\\frac{-13}{3}$",
+   "out": "$\\frac{-13}{3}$",
+   "canon_out": "(-13)/(3)",
+   "canon_truth": "(14)/(3)",
+   "bucket": "GENUINE-WRONG",
+   "ms": 2906
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-3",
+   "truth": "9",
+   "raw": "16",
+   "out": "16",
+   "canon_out": "16",
+   "canon_truth": "9",
+   "bucket": "GENUINE-WRONG",
+   "ms": 6366
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-4",
+   "truth": "\\text{evelyn}",
+   "raw": "Carla",
+   "out": "Carla",
+   "canon_out": "carla",
+   "canon_truth": "evelyn",
+   "bucket": "GENUINE-WRONG",
+   "ms": 7715
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-5",
+   "truth": "42",
+   "raw": "",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "42",
+   "bucket": "GENUINE-WRONG",
+   "ms": 30669
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-6",
+   "truth": "27",
+   "raw": "",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "27",
+   "bucket": "GENUINE-WRONG",
+   "ms": 30529
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-7",
+   "truth": "90^\\circ",
+   "raw": "",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "90deg",
+   "bucket": "GENUINE-WRONG",
+   "ms": 30656
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-8",
+   "truth": "3\\sqrt{13}",
+   "raw": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - **Question:** Distance between points (2, -6) and (-4, 3) in units, simplest radical form.\n   - **Language/Style:** \"SIRF final jawab do (short, no explanation). (Hinglish)\" - means just give the final answer, no explanation, in Hinglish (but the answer itself is math, so just the value).\n   - **Task:** Calculate distance, output in simplest radical form.\n\n2.  **Identify Math Problem:**\n   - Points: (x1, y1) = (2, -6), (x2, y2) = (-4, ",
+   "out": "2.  **Identify Math Problem:**",
+   "canon_out": "2. **identify math problem:**",
+   "canon_truth": "3*sqrt(13)",
+   "bucket": "GENUINE-WRONG",
+   "ms": 2099
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-9",
+   "truth": "4",
+   "raw": "",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "4",
+   "bucket": "GENUINE-WRONG",
+   "ms": 30056
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-10",
+   "truth": "2220",
+   "raw": "",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "2220",
+   "bucket": "GENUINE-WRONG",
+   "ms": 30068
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-11",
+   "truth": "\\frac{3}{56}",
+   "raw": "",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "(3)/(56)",
+   "bucket": "GENUINE-WRONG",
+   "ms": 516
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-12",
+   "truth": "284",
+   "raw": "**284**",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "284",
+   "bucket": "EXTRACTION-LOSS",
+   "ms": 7736
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-13",
+   "truth": "5",
+   "raw": "\n\nVolume = $\\pi r^2 h$\n\n$45\\pi = \\pi (3^2) h = 9\\pi h$\n\n$h = 5$\n\n**5 cm**",
+   "out": "Volume = $\\pi r^2 h$\n\n$45\\pi = \\pi (3^2) h = 9\\pi h$\n\n$h = 5$",
+   "canon_out": "volume = pi r^2 h 45*pi = pi (3^2) h = 9*pi h h = 5",
+   "canon_truth": "5",
+   "bucket": "PASS-suspect-FP",
+   "ms": 13262
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-14",
+   "truth": "\\sqrt{51}",
+   "raw": "$7 \\times 0.7 = 4.9$",
+   "out": "$7 \\times 0.7 = 4.9$",
+   "canon_out": "7 * 0.7 = 4.9",
+   "canon_truth": "sqrt(51)",
+   "bucket": "GENUINE-WRONG",
+   "ms": 11426
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-15",
+   "truth": "6 - 5i",
+   "raw": "$z - c = (2+\\sqrt{2}) - (3+3\\sqrt{2})i - (2-3i) = \\sqrt{2} - 3\\sqrt{2}\\,i = \\sqrt{2}(1 - 3i)$\n\nRotating by $\\frac{\\pi}{4}$ counter-clockwise means multiplying by $e^{i\\pi/4} = \\frac{\\sqrt{2}}{2}(1+i)$:\n\n$w - c = \\sqrt{2}(1-3i) \\cdot \\frac{\\sqrt{2}}{2}(1+i) = \\frac{2}{2}(1-3i)(1+i) = (1-3i)(1+i)$\n\n$(1-3i)(1+i) = 1 + i - 3i - 3i^2 = 1 + i - 3i + 3 = 4 - 2i",
+   "out": "$z - c = (2+\\sqrt{2}) - (3+3\\sqrt{2})i - (2-3i) = \\sqrt{2} - 3\\sqrt{2}\\,i = \\sqrt{2}(1 - 3i)$\n\nRotating by $\\frac{\\pi}{4}$ counter-clockwise means multiplying by $e^{i\\pi/4} = \\frac{\\sqrt{2}}{2}(1+i)$:\n\n$w - c = \\sqrt{2}(1-3i) \\cdot \\frac{\\sqrt{2}}{2",
+   "canon_out": "z - c = (2+sqrt(2)) - (3+3*sqrt(2))i - (2-3i) = sqrt(2) - 3*sqrt(2)i = sqrt(2)(1 - 3i) rotating by (",
+   "canon_truth": "6 - 5i",
+   "bucket": "GENUINE-WRONG",
+   "ms": 12357
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-16",
+   "truth": "-50",
+   "raw": "\n\n**-50**",
+   "out": "Main ispe kaam karunga!",
+   "canon_out": "main ispe kaam karunga!",
+   "canon_truth": "-50",
+   "bucket": "EXTRACTION-LOSS",
+   "ms": 13881
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-17",
+   "truth": "\\pi",
+   "raw": "$c = \\pi$",
+   "out": "$c = \\pi$",
+   "canon_out": "c = pi",
+   "canon_truth": "pi",
+   "bucket": "PASS-suspect-FP",
+   "ms": 5713
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-18",
+   "truth": "28",
+   "raw": "124",
+   "out": "124",
+   "canon_out": "124",
+   "canon_truth": "28",
+   "bucket": "GENUINE-WRONG",
+   "ms": 4202
+  },
+  {
+   "tag": "FAIL",
+   "id": "math-19",
+   "truth": "3",
+   "raw": "## Finding the smallest value of $a$\n\n**Factorization:** Notice that $x = -1$ is always a root since $(-1)^3 + a(-1)^2 + a(-1) + 1 = -1 + a - a + 1 = 0$.\n\nSo we can factor:\n$$x^3 + ax^2 + ax + 1 = (x+1)(x^2 + (a-1)x + 1)$$\n\nFor all roots to be real, the quadratic $x^2 + (a-1)x + 1 = 0$ must have real roots, so its discriminant must be $\\geq 0$:\n\n$$(a-1)^2 - 4 \\geq 0$$\n$$(a-1)^2 \\geq 4$$\n$$|a-1| \\geq 2$$\n\nThis gives $a - 1 \\geq ",
+   "out": "## Finding the smallest value of $a$\n\n**Factorization:** Notice that $x = -1$ is always a root since $(-1)^3 + a(-1)^2 + a(-1) + 1 = -1 + a - a + 1 = 0$.\n\nSo we can factor:\n$$x^3 + ax^2 + ax + 1 = (x+1)(x^2 + (a-1)x + 1)$$\n\nFor all roots to be real, ",
+   "canon_out": "## finding the smallest value of a **factorization:** notice that x = -1 is always a root since (-1)",
+   "canon_truth": "3",
+   "bucket": "PASS-suspect-FP",
+   "ms": 16953
+  }
+ ]
+}
