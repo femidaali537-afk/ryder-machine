@@ -142,7 +142,16 @@ def clean_llm(t):
     for line in t.split(chr(10)):
         s = line.strip()
         if s.startswith(('-', '*', chr(8226))) and len(s) < 75 and not any(c in s for c in ('!', '?', '.')):
-            continue
+            # u63: answer-like chhote lines MATT kato — sirf meta bullets drop (**284**/-50/14/3/A-D safe)
+            inner = re.sub(r'^[\s\*\-\u2022]+', '', s)
+            inner = re.sub(r'[\s\*]+$', '', inner).replace('$', '').strip()
+            inner = re.sub(r'^(?:answer|final answer|jawab)\s*[:\-]\s*', '', inner, flags=re.I)
+            _ans_like = bool(inner) and (
+                (re.match(r'^[A-Za-z\d.,()/\\\u03c0\u221a\u00d7\u00f7=\u00b0%^{}\s]+$', inner)
+                 and any(c.isdigit() for c in inner))
+                or bool(re.match(r'^[a-d]$', inner, re.I)))
+            if not _ans_like:
+                continue
         low2 = s.lower()
         if ('roleplay as' in low2 or 'personality traits' in low2 or 'they want' in low2 or
                 'the user is' in low2 or 'i am an ai' in low2 or "i'm an ai" in low2 or
@@ -171,7 +180,7 @@ def clean_llm(t):
             continue
         final.append(line)
     t = chr(10).join(final).strip()
-    return t or 'Main ispe kaam karunga!'
+    return t   # u63: empty = '' (lazy-fallback hataya — eval me empty→retry, chat me caller handle)
 
 
 def nudge_to(sender, target, text):
@@ -1767,6 +1776,110 @@ def verify_solve(problem, cat):
 
 
 # ══════════════ 🔬 HELD-OUT EVAL (eval_sets/*.jsonl) — TRAINING SEEDHA ALAG! ══════════════
+def canon(s):
+    """LaTeX/notation → canonical comparable string (don taraf same treatment)."""
+    s = str(s).strip().lower()
+    s = s.replace('$', '').replace('\\!', '').replace('\\,', '').replace('\\;', '').replace('\\ ', ' ')
+    # \boxed{...} → inner
+    for _ in range(6):
+        i = s.find('\\boxed{')
+        if i < 0:
+            break
+        depth = 0
+        for j in range(i + 6, len(s)):
+            if s[j] == '{':
+                depth += 1
+            elif s[j] == '}':
+                if depth == 0:
+                    s = s[:i] + s[i + 6:j] + s[j + 1:]
+                    break
+                depth -= 1
+    # \text{..}/\mathrm{..} → inner
+    for _ in range(6):
+        s2 = re.sub(r'\\(?:text|mathrm|textbf)\{([^{}]*)\}', r'\1', s)
+        if s2 == s:
+            break
+        s = s2
+    # \frac{a}{b} → (a)/(b)  (nested ke liye loop)
+    for _ in range(6):
+        s2 = re.sub(r'\\(?:d|t)?frac\{([^{}]*)\}\{([^{}]*)\}', r'(\1)/(\2)', s)
+        if s2 == s:
+            break
+        s = s2
+    s = re.sub(r'\\sqrt\{([^{}]*)\}', r'sqrt(\1)', s)
+    s = s.replace('\\left', '').replace('\\right', '')
+    s = s.replace('\\times', '*').replace('\\cdot', '*')
+    s = s.replace('\\pi', ' pi ').replace('\\circ', ' deg').replace('^ deg', ' deg')
+    s = s.replace('\\%', '%')
+    s = re.sub(r'(?<=\d),(?=\d)', '', s)                 # 1,220 → 1220
+    s = re.sub(r'\bdegrees?\b', 'deg', s)
+    s = s.replace('°', ' deg')
+    s = re.sub(r'(\d)\s*(sqrt|pi|\()', r'\1*\2', s)      # implicit multiply
+    s = re.sub(r'\s*deg\s*', 'deg', s)
+    s = re.sub(r'\((\w+)\)', r'\1', s)          # (14)/(3) → 14/3  [×2 nesting]
+    s = re.sub(r'\((\w+)\)', r'\1', s)
+    s = re.sub(r'\s+', ' ', s).strip().rstrip('.').strip()
+    return s
+
+
+def _sp_eq(a, b):
+    """sympy equivalence: dono parse ho to simplify(a-b)==0 (ya float close)."""
+    try:
+        from sympy import sympify, simplify
+        ea, eb = sympify(a), sympify(b)
+        d = simplify(ea - eb)
+        if d == 0:
+            return True
+        try:
+            return abs(float(d)) < 1e-9
+        except Exception:
+            return False
+    except Exception:
+        return False
+
+
+def sympy_eq(a, b):
+    a, b = canon(a), canon(b)
+    if a == b:
+        return True
+    if a.startswith('(') and a.endswith(')') and b.startswith('(') and b.endswith(')'):
+        pa = a[1:-1].split(',')
+        pb = b[1:-1].split(',')
+        if len(pa) == len(pb) and len(pa) > 1:
+            return all(sympy_eq(x, y) for x, y in zip(pa, pb))
+    a2 = a.replace('deg', ' ')
+    b2 = b.replace('deg', ' ')
+    if _sp_eq(a2, b2):
+        return True
+    try:
+        return abs(float(a2) - float(b2)) < 1e-9
+    except Exception:
+        return False
+
+
+
+canon_ans = canon   # u63 alias (ans_eq + eval_run isko use karte hain)
+
+
+def ans_eq(truth, out):
+    """u63 eval scorer: canon + sympy + wrapper-strip + boundary-safe short match (FP guard)."""
+    ans = str(truth or '').strip().lower().rstrip('.! ')
+    o = str(out or '').strip().lower().rstrip('.! ')
+    if not ans or not o:
+        return False
+    if canon_ans(ans) == canon_ans(o):
+        return True
+    if sympy_eq(ans, o):
+        return True
+    o2 = re.sub(r'^[\s\*\$\(\[\{\'\"]+', '', o)
+    o2 = re.sub(r'[\s\*\$\)\]\}\'\":!.]+$', '', o2)
+    if ans == o2:
+        return True
+    if len(ans) >= 4:
+        return ans in o or (len(o) >= 4 and o in ans)
+    return bool(re.search(r'(?<![\w.])' + re.escape(ans) + r'(?![\w.])', o))
+
+
 def eval_run(bench_id):
     """EVAL-ONLY: held-out items par score. Ye items kabhi training me use NAHI hote
     (practice questions alag hain) — isliye score = honest held-out signal!"""
@@ -1794,13 +1907,17 @@ def eval_run(bench_id):
     detail = []
     for it in items:
         q = str(it.get('question', ''))[:600]
-        ans = str(it.get('answer', '')).strip().lower().rstrip('.! ')
-        out = clean_llm(call_llm(
-            'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')', 200)) or ''
-        norm = out.strip().lower().rstrip('.! ')
-        ok = bool(ans) and (norm == ans or ans in norm or norm in ans and len(norm) >= 2)
+        ans = str(it.get('answer', '')).strip()
+        prompt = 'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')'
+        raw = call_llm(prompt, 600) or ''      # u63: max_tokens 200→600 (LaTeX truncation band)
+        if not str(raw).strip():               # u63: empty → ek clean retry; phir bhi empty = ''
+            time.sleep(2)
+            raw = call_llm(prompt, 600) or ''
+        out = clean_llm(raw) or ''
+        ok = ans_eq(ans, out)
         passed += bool(ok)
-        detail.append({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)})
+        detail.append(dict({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)},
+                           **({} if ok else {'raw': str(raw)[:140]})))
         time.sleep(0.15)   # u61 pacing — rapid-fire = circuit-breaker cooldown = bogus zeros
     score = round(100.0 * passed / len(items))
     state.setdefault('evalResults', {})[bench_id] = {

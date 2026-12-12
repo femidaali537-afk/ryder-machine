@@ -23,7 +23,12 @@ t0 = time.time()
 res = {}
 
 
+ONLY = set(a.strip().lower() for a in sys.argv[1:] if a.strip())   # u63: python3 nightly_eval.py math500
+
+
 def run(name, fn, gap=18):
+    if ONLY and name not in ONLY:
+        return
     print('▶', name, flush=True)
     s = time.time()
     try:
