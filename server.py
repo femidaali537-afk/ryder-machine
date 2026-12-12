@@ -1336,6 +1336,9 @@ async function runSwarm(which){
   let resubbed = false;   // u54: deploy-restart pe job mar jaye → EK baar auto-resubmit
   const STAGE_TXT = {scan: '🌐 colony scan ho rahi hai (3000 agents)…',
                      research: '🔍 internet research chal rahi hai…',
+                     route: '🧭 router angles tod raha hai…',
+                     workers: '⚙️ worker wave likh raha hai…',
+                     critics: '🔍 critics tod rahe hain…',
                      panels: '🎙️ panels soch rahe hain…',
                      merge: '🔀 final ban raha hai…'};
   for (let i = 0; i < 90; i++) {                 // poll 2s × 90 = max 3 min
