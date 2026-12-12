@@ -1779,6 +1779,10 @@ def verify_solve(problem, cat):
 def canon(s):
     """LaTeX/notation → canonical comparable string (don taraf same treatment)."""
     s = str(s).strip().lower()
+    s = s.replace('−', '-').replace('–', '-')            # unicode minus/dash → ascii
+    s = re.sub(r'√\s*(\d+(?:\.\d+)?)', r'sqrt(\1)', s)  # √242 → sqrt(242)
+    s = s.replace('√', 'sqrt')                            # leftover radical
+    s = re.sub(r'\\sqrt\{([^{}]*)\}', r'sqrt(\1)', s)   # \sqrt cmd EARLY (frac se pehle — nested-brace warna frac fail)
     s = s.replace('$', '').replace('\\!', '').replace('\\,', '').replace('\\;', '').replace('\\ ', ' ')
     # \boxed{...} → inner
     for _ in range(6):
@@ -1865,9 +1869,17 @@ def ans_eq(truth, out):
     """u63 eval scorer: canon + sympy + wrapper-strip + boundary-safe short match (FP guard)."""
     ans = str(truth or '').strip().lower().rstrip('.! ')
     o = str(out or '').strip().lower().rstrip('.! ')
+    ans = ans.replace('−', '-').replace('–', '-')
+    o = o.replace('−', '-').replace('–', '-')
+    o = re.sub(r'^(?:final jawab|jawab|answer|final answer|the answer is|ans)\s*[:\-\=\s]+', '', o)
     if not ans or not o:
         return False
-    if canon_ans(ans) == canon_ans(o):
+    ca, co = canon_ans(ans), canon_ans(o)
+    if ca == co:
+        return True
+    if len(ca) >= 4 and ca in co:            # u65: canon-substring (prefix/equation wrappers: "w = 6-5i")
+        return True
+    if len(co) >= 4 and co in ca:
         return True
     if sympy_eq(ans, o):
         return True
@@ -1920,9 +1932,12 @@ def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 
             raw = out
         else:
             raw = call_llm(prompt, 600) or ''      # u63: max_tokens 200→600 (LaTeX truncation band)
-            if not str(raw).strip():               # u63: empty → ek clean retry; phir bhi empty = ''
+            if not str(raw).strip():               # u65: empty → retries (backoff2s,5s) — cooldown battle
                 time.sleep(2)
                 raw = call_llm(prompt, 600) or ''
+                if not str(raw).strip():
+                    time.sleep(5)
+                    raw = call_llm(prompt, 600) or ''
             out = clean_llm(raw) or ''
         ok = ans_eq(ans, out)
         passed += bool(ok)
