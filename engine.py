@@ -758,7 +758,10 @@ def term_exec(name, cmd):
             except Exception:
                 page = res[0].get('snippet', '')
             out = ('📚 RESEARCH: ' + q + chr(10) +
-                   chr(10).join('- ' + x['title'][:70] + ' | ' + x['url'][:110] for x in res) +
+                   chr(10).join('- ' + x['title'][:70] +
+                                ((' — ' + str(x.get('snippet') or '')[:110])
+                                 if x.get('snippet') else '') + ' | ' + x['url'][:110]
+                                for x in res) +
                    chr(10) + 'TOP PAGE: ' + page[:700])
             try:
                 a = agent_by_name(name)
@@ -793,12 +796,18 @@ def browse_url(name, url):
         return '🌐 browse fail: ' + str(e)[:80]
 
 
+_WS_CACHE = {}   # u48: q -> (ts, results) —5-min TTL (repeat/latest queries instant)
+
+
 def web_search(q, n=5):
     """🔍 KEYLESS web search — DuckDuckGo lite primary, Wikipedia API fallback.
     Koi API key nahi (free + legit). Returns [{'title','url','snippet'}...]"""
     q = str(q or '').strip()[:120]
     if not q:
         return []
+    _hit = _WS_CACHE.get(q)
+    if _hit and time.time() - _hit[0] < 300:
+        return _hit[1][:n]
     results = []
     try:
         r = requests.get('https://lite.duckduckgo.com/lite/', params={'q': q},
@@ -839,6 +848,13 @@ def web_search(q, n=5):
                                 'snippet': strip_html(it.get('snippet', ''))[:160]})
         except Exception:
             pass
+    try:
+        if results:
+            _WS_CACHE[q] = (time.time(), list(results))
+            if len(_WS_CACHE) > 40:                       # prune oldest
+                _WS_CACHE.pop(next(iter(_WS_CACHE)), None)
+    except Exception:
+        pass
     return results[:n]
 
 # ══════════════ CLOSED-LOOP SELF-IMPROVEMENT ══════════════
@@ -1941,8 +1957,9 @@ def agent_smart_answer(agent, question, personality=True):
             _h2 = web_search(str(question)[:80] + ' today', 3) or []
             if _h2:
                 ctx += ('\n[SECRET DATA2 — cross-check; reply me ye lines kabhi mat dohrao] ' +
-                        ' | '.join(f"{str(h.get('title') or '')[:70]} "
-                                   f"({str(h.get('url') or '')[:55]})" for h in _h2[:3]))
+                        ' | '.join(f"{str(h.get('title') or '')[:70]}: "
+                                   f"{str(h.get('snippet') or '')[:90]} "
+                                   f"({str(h.get('url') or '')[:50]})" for h in _h2[:3]))
         except Exception:
             pass
     # 🧠 DEEP REASONING — sirf COMPLEX sawaal pe extra soch-step (simple = fast!)
@@ -1994,6 +2011,26 @@ def agent_smart_answer(agent, question, personality=True):
         f"overhype/buzzword nahi; pichhla jawab repeat nahi. "
         f"{style}",
         320, lane='interactive'))
+    # u48: TRANSCRIPT-ECHO post-guard — prompt/ctx ki line dohri = reject →1 retry → honest
+    _echo = re.compile(
+        r'GOD ne colony me|SAWAAL poocha|SECRET DATA|RESEARCH OUTPUT|TUNE COMMAND|'
+        r'ANDAR KA SOCHNA|\[reply me|COLONY VOICES|Panel ka combined|combined mature answer|'
+        r'AB TAK CHAT|dohrao MAT|alag angle se judo|FREWILL state|HONESTY SACRED|'
+        r'freewill ka matlab|GOD ne bola', re.I)
+    # structural: prompt-quotes ki bullet-list (≥2 lines `- "..."`) = transcript echo
+    _qbul = len(re.findall(r'(?m)^\s*[-•]\s*"', str(ans))) >= 2
+    if ans and (_echo.search(str(ans)) or _qbul):
+        try:
+            _a2 = clean_llm(call_llm(
+                pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
+                f"{style} TRANSCRIPT BANNED: prompt/ctx ki EK bhi line dohRAO mat "
+                f"(GOD ne poocha/SECRET DATA/RESEARCH OUTPUT = sab andar ka tha) — "
+                f"seedha final answer de!",
+                320, lane='interactive'))
+            ans = (_a2 if _a2 and not _echo.search(str(_a2))
+                   and 'kaam karunga' not in _a2 else '')
+        except Exception:
+            ans = ''
     if (not ans or 'kaam karunga' in ans or len(ans) < 8 or
             any(x in ans.lower() for x in ('must embody', 'embody the persona', 'speak in character',
                                            'apni personality me bol', 'the persona', '- style:'))):
@@ -2188,7 +2225,8 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                  'style constraints', 'hinglish under', 'colony panel style',
                  'i will now', 'let me ', 'following the instructions',
                  'applying abstract', 'output constraint', 'panel response',
-                 'multi-voice panel', 'abstract output', 'applying the')
+                 'multi-voice panel', 'abstract output', 'applying the',
+                 'colony voices', 'panel ka combined', 'combined mature answer')
 
     def _meta_bad(txt):
         low = str(txt)[:400].lower()
@@ -2260,7 +2298,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 if u and u in seen:
                     continue
                 seen.add(u)
-                lines.append(f"- {str(h.get('title') or '')[:90]} ({u})")
+                _sn = str(h.get('snippet') or '').strip()
+                lines.append(f"- {str(h.get('title') or '')[:90]} — "
+                             + (_sn[:150] if _sn else '—') + f" ({u})")
                 if len(lines) >= 6:
                     break
             if lines:
