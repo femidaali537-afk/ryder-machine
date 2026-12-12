@@ -2206,8 +2206,11 @@ _EVAL = {'next': 0.0, 'i': 0, 'running': False}
 
 def eval_nightly_tick():
     """🌙 AUTO-EVAL (roadmap #2): har2h EK held-out public bench round-robin bg me —
-    official baseline LIVE rehti hai (campaign loop se call hota hai)."""
+    official baseline LIVE rehti hai (campaign loop se call hota hai).
+    u71: EVAL_TICK=0 se BAND (local server = manual runs; Render = ON by default)."""
     try:
+        if str(os.environ.get('EVAL_TICK', '1')).strip().lower() in ('0', 'off', 'no', 'false'):
+            return
         if time.time() < float(_EVAL.get('next') or 0) or _EVAL.get('running'):
             return
         _EVAL['next'] = time.time() + 2 * 3600
