@@ -23,11 +23,15 @@ t0 = time.time()
 res = {}
 
 
-ONLY = set(a.strip().lower() for a in sys.argv[1:] if a.strip())   # u63: python3 nightly_eval.py math500
+ARGS = [a.strip() for a in sys.argv[1:] if a.strip()]
+SYS_ONLY = '--system-only' in ARGS
+ONLY = set(a.lower() for a in ARGS if not a.startswith('--'))   # u63: python3 nightly_eval.py math500
 
 
 def run(name, fn, gap=18):
-    if ONLY and name not in ONLY:
+    if ONLY and name.split('.')[0] not in ONLY:
+        return
+    if SYS_ONLY and not name.endswith('.system'):
         return
     print('▶', name, flush=True)
     s = time.time()
@@ -50,7 +54,9 @@ def run(name, fn, gap=18):
 
 run('sample_logic', lambda: engine.eval_run('sample_logic'))
 run('gpqa_diamond', lambda: engine.eval_run('gpqa_diamond'))
+run('gpqa_diamond.system', lambda: engine.eval_run('gpqa_diamond', track='system'), gap=10)
 run('math500', lambda: engine.eval_run('math500'))
+run('math500.system', lambda: engine.eval_run('math500', track='system'), gap=10)
 run('livecodebench', lambda: engine.eval_code_run('livecodebench', n_items=6, samples=4))
 run('arcagi2', lambda: engine.eval_arcagi2(n_tasks=8))
 

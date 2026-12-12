@@ -1629,7 +1629,7 @@ ENSEMBLE_FAMS = [
 ]
 
 
-def _ensemble_solve(problem, plan, cat=''):
+def _ensemble_solve(problem, plan, cat='', min_len=15):
     """🔬 u59 roadmap#1:3 DISTINCT model families PARALLEL (planner/solver/critic lens) →
     EXECUTION GATE (Python test) → CLUSTER-MAJORITY vote → best candidate. Single free model
     se weak tha;3 families cross-verify = accuracy jump (Test-Time Compute)."""
@@ -1650,7 +1650,7 @@ def _ensemble_solve(problem, plan, cat=''):
         ver = run_verify_code(code) if code else {'ran': False, 'ok': False, 'out': ''}
         sol = clean_llm(re.sub(r'```.*?```|CODE:.*', '', raw, flags=re.S)) or clean_llm(raw)
         sol = str(sol or '')
-        if 'kaam karunga' in sol or len(sol.strip()) < 15:   # lazy/meta = EMPTY candidate
+        if 'kaam karunga' in sol or len(sol.strip()) < min_len:   # lazy/meta = EMPTY (eval =1)
             sol = ''
         return {'fi': fi, 'raw': raw, 'code': code, 'ver': ver, 'sol': sol}
     with ThreadPoolExecutor(max_workers=3) as ex:
@@ -1880,9 +1880,10 @@ def ans_eq(truth, out):
     return bool(re.search(r'(?<![\w.])' + re.escape(ans) + r'(?![\w.])', o))
 
 
-def eval_run(bench_id):
+def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 'system' M2 ensemble
     """EVAL-ONLY: held-out items par score. Ye items kabhi training me use NAHI hote
     (practice questions alag hain) — isliye score = honest held-out signal!"""
+    track = 'system' if str(track).lower().startswith('sys') else 'raw'
     import os as _os
     bench_id = re.sub(r'[^a-z0-9_\-]', '', str(bench_id).lower())[:30]
     path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'eval_sets', bench_id + '.jsonl')
@@ -1909,22 +1910,32 @@ def eval_run(bench_id):
         q = str(it.get('question', ''))[:600]
         ans = str(it.get('answer', '')).strip()
         prompt = 'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')'
-        raw = call_llm(prompt, 600) or ''      # u63: max_tokens 200→600 (LaTeX truncation band)
-        if not str(raw).strip():               # u63: empty → ek clean retry; phir bhi empty = ''
-            time.sleep(2)
-            raw = call_llm(prompt, 600) or ''
-        out = clean_llm(raw) or ''
+        if track == 'system':
+            # u64 #3: SYSTEM track = M2 ensemble (3 families + exec gate + cluster vote)
+            try:
+                out = str((_ensemble_solve(q, 'SIRF final jawab do (short). ' + lang_hint(),
+                                           min_len=1) or {}).get('sol') or '')
+            except Exception:
+                out = ''
+            raw = out
+        else:
+            raw = call_llm(prompt, 600) or ''      # u63: max_tokens 200→600 (LaTeX truncation band)
+            if not str(raw).strip():               # u63: empty → ek clean retry; phir bhi empty = ''
+                time.sleep(2)
+                raw = call_llm(prompt, 600) or ''
+            out = clean_llm(raw) or ''
         ok = ans_eq(ans, out)
         passed += bool(ok)
         detail.append(dict({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)},
                            **({} if ok else {'raw': str(raw)[:140]})))
         time.sleep(0.15)   # u61 pacing — rapid-fire = circuit-breaker cooldown = bogus zeros
     score = round(100.0 * passed / len(items))
-    state.setdefault('evalResults', {})[bench_id] = {
-        't': now(), 'n': len(items), 'passed': passed, 'score': score,
+    _key = bench_id if track == 'raw' else bench_id + '_system'
+    state.setdefault('evalResults', {})[_key] = {
+        't': now(), 'n': len(items), 'passed': passed, 'score': score, 'track': track,
         'note': 'EVAL-ONLY held-out (training se ALAG) — PRACTICE score se DUA!'}
-    return {'ok': True, 'bench': bench_id, 'n': len(items), 'passed': passed,
-            'score': score, 'evalOnly': True, 'detail': detail}
+    return {'ok': True, 'bench': bench_id, 'track': track, 'n': len(items),
+            'passed': passed, 'score': score, 'evalOnly': True, 'detail': detail}
 
 
 def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
@@ -2111,6 +2122,8 @@ def eval_nightly_tick():
                     eval_arcagi2(n_tasks=4)
                 else:
                     eval_run(b)
+                    if b in ('gpqa_diamond', 'math500'):   # u64 #3: dual-track auto
+                        eval_run(b, track='system')
                 log_error('nightly_eval', 'ran ' + b)
             except Exception as ex:
                 log_error('nightly_eval', ex)
