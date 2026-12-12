@@ -1323,6 +1323,7 @@ async function runSwarm(which){
   }
   if (!jid) { fail('Network issue — thodi der baad try karo 🙏'); return; }
   let r = null;
+  let resubbed = false;   // u54: deploy-restart pe job mar jaye → EK baar auto-resubmit
   const STAGE_TXT = {scan: '🌐 colony scan ho rahi hai (3000 agents)…',
                      research: '🔍 internet research chal rahi hai…',
                      panels: '🎙️ panels soch rahe hain…',
@@ -1335,6 +1336,11 @@ async function runSwarm(which){
       const ct = (resp.headers.get('content-type') || '');
       if (resp.ok && ct.includes('json')) st = await resp.json();
     } catch (e) {}
+    if (st && st.ok === false && /job nahi mila/i.test(String(st.error || '')) && !resubbed) {
+      resubbed = true;                       // server restart → purana job gaya — naya maango
+      const jr = await j2('/api/swarm', body);
+      if (jr && jr.ok && jr.job) { jid = jr.job; continue; }
+    }
     if (st && !st.done && st.stage && STAGE_TXT[st.stage]) {
       const el = $(tid); if (el) el.innerHTML = '🏝️ ' + STAGE_TXT[st.stage] + '<span class="cursor"></span>';
     }

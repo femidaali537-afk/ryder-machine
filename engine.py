@@ -2329,7 +2329,10 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                    'ho sake. Fact verify nahi toh "pakka nahi pata" likho, number uchhalna mat. '
                    'Hindi/Hinglish professional. Sirf numbered points ya short advice — '
                    'koi preamble nahi. RESULT-ONLY: blaa-blaa/filler/philosophy ZERO — '
-                   'agar data diya ho toh usi pe ACTION steps do.'},
+                   'agar data diya ho toh usi pe ACTION steps do. '
+                   f'HAKIKAT: is colony mekul {len(state["agents"])} AI agents hain — '
+                   '"kitne agents" jaise sawal ka YEH number use karo. '
+                   'Koi "Panel A/B" ya label-structure mat likho — seedha jawab.'},
                   {'role': 'user', 'content':
                    f'TASK: {task}{att_txt}{pre_res}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
                    'Panel ka combined mature answer (numbered points):'}]
@@ -2399,7 +2402,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                      'deliverable banao (senior-advisor tone: seedha, calm, zero bakwas). '
                      'Sirf panel ke diye gaye points use karo; BAHAR se koi naya fact/tool/'
                      'number ghusana mat (hallucination = sabse bada paap); verify nahi hua '
-                     'toh uchhalna mat ("pakka nahi pata"); filler nahi. Sirf final answer.'},
+                     'toh uchhalna mat ("pakka nahi pata"); filler nahi. Sirf final answer. '
+                     '"Panel A:/Panel B:", "[name]" ya koi section-label BILKUL mat likho — '
+                     'woh andar ki baat hai, bahar sirf seedha jawab aaye.'},
                     {'role': 'user', 'content': f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}'}],
                     max_tokens=520, lane='interactive').result(timeout=20) or '')[:1500]
             finally:
@@ -2420,7 +2425,8 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                          'shuru karo. "Applying/structuring/creating a response", '
                          '"output constraints" ya kisi bhi tarah ki process-description '
                          'BILKUL mat likho (woh galat hai). Sirf panel ke points; bahar se '
-                         'koi fact nahi; verify na hua ho toh sach bol do.'}],
+                         'koi fact nahi; verify na hua ho toh sach bol do. '
+                         '"Panel A:/B:" labels bhi BANNED — seedha jawab, koi structure nahi.'}],
                         max_tokens=520, lane='interactive').result(timeout=20) or '')[:1500]
                 finally:
                     _mx2.shutdown(wait=False)
@@ -2436,6 +2442,64 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
             _hit = sum(1 for w in _tw2 if w in _fl)
             if _tw2 and _hit < max(2, int(len(_tw2) * 0.25)):
                 final = ''
+    # u54: PANEL-LEAK post-guard — weak model "Panel A:" structure chhod deta hai
+    if final and re.search(r'\bPanel\s+[A-Z]\s*[:\-]', str(final)):
+        try:
+            _lx = ThreadPoolExecutor(max_workers=1)
+            try:
+                _lr = str(_lx.submit(call_llm, [
+                    {'role': 'user', 'content':
+                     'TASK: ' + str(task) + '\n\nDATA:\n' + str(final) +
+                     '\n\nRULE: Is data ka SEEDHA jawab do. "Panel A/B", section-labels '
+                     'ya kisi tarah ka structure BILKUL mat likho — andar ki baat bahar '
+                     'mat aaye. Agar data me answer nahi toh sach bol do.'}],
+                    max_tokens=420, lane='interactive').result(timeout=18) or '')[:1500]
+            finally:
+                _lx.shutdown(wait=False)
+        except Exception:
+            _lr = ''
+        if _lr and not re.search(r'\bPanel\s+[A-Z]\s*[:\-]', _lr) \
+                and not _meta_bad(_lr) and not _gib(_lr):
+            final = _lr
+        else:
+            _cl = re.sub(r'[^\n]*\bPanel\s+[A-Z]\s*[:\-][^\n]*', '', str(final)).strip()
+            final = _cl if len(_cl) >= 60 else (
+                'Colony ke panels ka output theek nahi aaya — sach: abhi pakka nahi pata, '
+                'bina jhoot ke! Phir se poochho 🙏')
+    # u54b: QUESTION-RELEVANCE — answer ka TASK se koi link nahi (off-topic hallucination)
+    # toh EK anchored retry; phir bhi zero-overlap ho toh honest fallback.
+    if final:
+        _q = set(re.findall(r'[a-z]{4,}', str(task).lower()))
+        _q -= {'kaise', 'kya', 'hai', 'hain', 'mere', 'mera', 'tum', 'aap', 'isko',
+               'usko', 'karna', 'batao', 'bata', 'chahiye', 'jaisa', 'wala', 'kabhi',
+               'matlab', 'hona', 'karne', 'karke', 'rahe', 'raha', 'dena', 'wahi'}
+        _a = set(re.findall(r'[a-z]{4,}', str(final).lower()))
+        if len(_q) >= 3 and not (_q & _a):
+            try:
+                _rx = ThreadPoolExecutor(max_workers=1)
+                try:
+                    _rr = str(_rx.submit(call_llm, [
+                        {'role': 'user', 'content':
+                         'TASK: ' + str(task) +
+                         '\n\nPREVIOUS ANSWER (task se related NAHI laga): ' + str(final)[:600] +
+                         '\n\nRULE: Sirf TASK ka seedha jawab do (numbered points). '
+                         'Previous wala data related ho toh use karo; related na ho toh '
+                         'apne dimag se seedha jawab — bina naye fact uchale, na pata ho '
+                         'toh "pakka nahi pata". Koi structure/label nahi.'}],
+                        max_tokens=420, lane='interactive').result(timeout=18) or '')[:1500]
+                finally:
+                    _rx.shutdown(wait=False)
+            except Exception:
+                _rr = ''
+            if _rr and not _meta_bad(_rr) and not _gib(_rr):
+                _a2 = set(re.findall(r'[a-z]{4,}', _rr.lower()))
+                final = _rr if (_q & _a2) or len(_rr) > len(str(final)) else final
+        # zero-overlap BACHA ho toh honest (off-topic = jhoot se behtar)
+        _a3 = set(re.findall(r'[a-z]{4,}', str(final).lower()))
+        if len(_q) >= 3 and not (_q & _a3):
+            final = ('Sach bolu — is sawal ka theek se jawab nahi ban paaya abhi '
+                     '(provider ne galat direction me chhoda). Pakka nahi pata, '
+                     'bina jhoot ke! Thodi der baad phir se poochho 🙏')
     if not final:
         final = '\n\n'.join(f"\u25aa\ufe0f {pp['agent']}: {pp['answer']}"
                              for pp in (answered or parts)) or \
