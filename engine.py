@@ -2877,7 +2877,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
     return {'ok': True, 'task': task, 'plan': plan_lines, 'parts': parts,
             'final': final, 'scan': scan,
             'ms': int((time.time() - t0) * 1000),
-            'truncated': len(parts) < len(groups)}
+            'truncated': len([p for p in parts if p.get('answer')]) < 4}
 
 
 
