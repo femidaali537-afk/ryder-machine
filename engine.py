@@ -2057,6 +2057,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             detail.append({'id': str(it.get('id')), 'ok': False, 'note': 'no tests'})
             continue
         attempts = []
+        reasons = []   # u70 taxonomy: pass | no_code | syntax | runtime | timeout | wrong_output
         for _s in range(samples):
             raw = str(call_llm(
                 'Tum COMPETITIVE PROGRAMMER ho. PROBLEM:\n' + str(it.get('question', ''))[:1500] +
@@ -2066,27 +2067,37 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             prog = _extract_code(raw)
             if not prog:
                 attempts.append(False)
+                reasons.append('no_code')
                 continue
             ok_all = True
+            fail_r = 'wrong_output'
             for tc in tests:
                 try:
                     p = subprocess.run(['python3', '-c', str(prog)[:6000]],
                                        input=str(tc.get('input', '')),
                                        capture_output=True, text=True, timeout=6)
+                    if p.returncode != 0:                     # u70: pehle sab wrong_output tha!
+                        ok_all = False
+                        fail_r = 'syntax' if 'SyntaxError' in (p.stderr or '') else 'runtime'
+                        break
                     if (p.stdout or '').strip() != str(tc.get('output', '')).strip():
                         ok_all = False
+                        fail_r = 'wrong_output'
                         break
                 except Exception:
                     ok_all = False
+                    fail_r = 'timeout'                         # u70: TLE alag bucket
                     break
             attempts.append(ok_all)
+            reasons.append('pass' if ok_all else fail_r)
             if ok_all:
                 break
         p1 = bool(attempts and attempts[0])
         p4 = bool(any(attempts))
         passed1 += p1
         passed_any += p4
-        detail.append({'id': str(it.get('id')), 'pass@1': p1, 'pass@4': p4})
+        detail.append({'id': str(it.get('id')), 'pass@1': p1, 'pass@4': p4,
+                       **({} if p4 else {'fails': ','.join(sorted(set(reasons))) or 'unknown'})})
     n = len(items)
     score = round(100.0 * passed1 / n)
     state.setdefault('evalResults', {})[bench_id] = {
@@ -2160,7 +2171,8 @@ def eval_arcagi2(n_tasks=8):
             continue
         r = arc_synthesize(task)
         if not r.get('ok'):
-            detail.append({'id': fn[:12], 'ok': False, 'stage': 'synth'})
+            detail.append({'id': fn[:12], 'ok': False, 'stage': 'train_gate_fail',
+                           'tries': r.get('tries'), 'fb': str(r.get('fb') or '')[:90]})
             continue
         test = (task.get('test') or [{}])[0]
         try:
@@ -2170,11 +2182,16 @@ def eval_arcagi2(n_tasks=8):
                                capture_output=True, text=True, timeout=6)
             got = (p.stdout or '').strip()
             want = json.dumps(test.get('output'))
-            ok = got == want
+            if p.returncode != 0:
+                ok, _stage = False, 'runtime'
+            else:
+                ok = got == want
+                _stage = 'pass' if ok else 'test_mismatch'
         except Exception:
-            ok = False
+            ok, _stage = False, 'timeout'
         passed += bool(ok)
-        detail.append({'id': fn[:12], 'ok': bool(ok)})
+        detail.append({'id': fn[:12], 'ok': bool(ok), 'stage': _stage,
+                       'tries': r.get('tries')})
     n = len(detail) or 1
     score = round(100.0 * passed / n)
     state.setdefault('evalResults', {})['arcagi2'] = {
