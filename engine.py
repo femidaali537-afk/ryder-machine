@@ -207,7 +207,7 @@ def make_agent(i, name=None):
         'id': 'ag-%08x' % random.getrandbits(32), 'name': name or pick(NAMES),
         'vibe': pick(VIBES), 'role': pick(ROLES), 'color': '#%06x' % random.getrandbits(24),
         'skill': skill, 'skillName': skill, 'goal': pick(GOAL_POOL),
-        'mem': [], 'energy': random.randint(60, 100), 'age': 0,
+        'mem': [], 'energy': random.randint(60, 100), 'age': 0, 'last_swarm': 0,
     }
 
 
@@ -222,6 +222,9 @@ def agents_backfill():
             n += 1
         if not a.get('goal'):
             a['goal'] = pick(GOAL_POOL)
+            n += 1
+        if 'last_swarm' not in a:
+            a['last_swarm'] = 0
             n += 1
     return n
 
@@ -1610,6 +1613,67 @@ def run_verify_code(code, timeout=8):
         return {'ran': False, 'ok': False, 'out': str(e)[:100]}
 
 
+ENSEMBLE_FAMS = [
+    ['qwen-3-coder-480b', 'cerebras-qwen', 'llm7-qwen'],          # Family A — coder/planner
+    ['gemini-flash', 'openai-fast', 'pollinations-fast'],         # Family B — independent solver
+    ['zai-glm', 'groq-oss120', 'ovh-llama-70b', 'hf-llama'],      # Family C — adversarial lens
+]
+
+
+def _ensemble_solve(problem, plan, cat=''):
+    """🔬 u59 roadmap#1:3 DISTINCT model families PARALLEL (planner/solver/critic lens) →
+    EXECUTION GATE (Python test) → CLUSTER-MAJORITY vote → best candidate. Single free model
+    se weak tha;3 families cross-verify = accuracy jump (Test-Time Compute)."""
+    from concurrent.futures import ThreadPoolExecutor
+    def _one(fi):
+        fam = ENSEMBLE_FAMS[fi % len(ENSEMBLE_FAMS)]
+        try:
+            raw = str(call_llm(
+                f"Tum SOLVER ho (independent lens #{fi + 1}). PROBLEM: [{str(problem)[:300]}] | "
+                f"PLAN: [{str(plan)[:200]}]. "
+                f"1) Final jawab do ({lang_hint()}, 40 words). "
+                f"2) CODE: section me Python verification script jo jawab ko ASSERT se check "
+                f"kare (assert result == ...). Script CHALNE layak ho!",
+                500, tries=fam, lane='interactive')) or ''
+        except Exception:
+            raw = ''
+        code = _extract_code(raw)
+        ver = run_verify_code(code) if code else {'ran': False, 'ok': False, 'out': ''}
+        sol = clean_llm(re.sub(r'```.*?```|CODE:.*', '', raw, flags=re.S)) or clean_llm(raw)
+        sol = str(sol or '')
+        if 'kaam karunga' in sol or len(sol.strip()) < 15:   # lazy/meta = EMPTY candidate
+            sol = ''
+        return {'fi': fi, 'raw': raw, 'code': code, 'ver': ver, 'sol': sol}
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        cands = list(ex.map(_one, range(3)))
+    cands = [c for c in cands if c['sol'].strip()] or cands
+
+    def _tok(s):
+        return set(re.findall(r'[a-z0-9]{3,}', str(s).lower()))
+    best, best_key = (cands[0] if cands else {'raw': '', 'sol': '', 'code': '',
+                                              'ver': {'ran': False, 'ok': False, 'out': ''}, 'fi': -1}), (-1, -1, -1)
+    for c in cands:
+        if not c['sol'].strip():
+            continue
+        t = _tok(c['sol'])
+        votes = 0
+        for o in cands:
+            if o is c or not o['sol'].strip():
+                continue
+            u = _tok(o['sol'])
+            j = (len(t & u) / max(1, len(t | u))) if (t and u) else 0.0
+            if j >= 0.30:
+                votes += 1
+        exec_ok = 1 if c['ver'].get('ok') else 0
+        key = (votes, exec_ok, len(c['sol']))
+        if key > best_key:
+            best, best_key = c, key
+    return {'raw': best.get('raw', ''), 'sol': best.get('sol', ''), 'code': best.get('code', ''),
+            'ver': best.get('ver') or {'ran': False, 'ok': False, 'out': ''},
+            'votes': max(0, best_key[0]), 'execOk': bool(best_key[1]),
+            'fams': [c['fi'] + 1 for c in cands if c['sol'].strip()], 'n': len(cands)}
+
+
 def verify_solve(problem, cat):
     """🔬 4-STAGE DOMINATION LOOP (Dec 2026 protocol!):
     1) DECOMPOSE & PLAN  2) CODE-FIRST SOLVER (script CHALTA hai!)
@@ -1620,18 +1684,25 @@ def verify_solve(problem, cat):
         f"Step1/Step2/Step3 (har step 8 words, {lang_hint()}): [{str(problem)[:300]}]",
         220))
     # ── STAGE 2: CODE-FIRST SOLVER — jawab + Python verification script! ──
-    sol_raw = str(call_llm(
-        f"Tum SOLVER ho. PROBLEM: [{str(problem)[:300]}] | PLAN: [{str(plan)[:200]}]. "
-        f"1) Final jawab do ({lang_hint()}, 40 words). "
-        f"2) Fir CODE: section me Python verification script likho jo jawab ko ASSERT se check kare "
-        f"(math/logic/step-by-step verify — jaise: assert result == 42). Script CHALNE layak honi!",
-        500)) or ''
-    code = _extract_code(sol_raw)
-    _tcode = time.time()
-    ver = run_verify_code(code)
-    code_ms = int((time.time() - _tcode) * 1000)
+    # ── STAGE2-EN (u59 roadmap#1):3 model families PARALLEL → exec gate → cluster-majority ──
+    _te = time.time()
+    _ens = _ensemble_solve(problem, plan, cat)
+    code_ms = int((time.time() - _te) * 1000)
+    sol_raw, code, ver = _ens['raw'], _ens['code'], _ens['ver']
+    sol = _ens['sol']
+    if not str(sol or '').strip():        # ensemble hi khali → purana single-path fallback
+        sol_raw = str(call_llm(
+            f"Tum SOLVER ho. PROBLEM: [{str(problem)[:300]}] | PLAN: [{str(plan)[:200]}]. "
+            f"1) Final jawab do ({lang_hint()}, 40 words). "
+            f"2) Fir CODE: section me Python verification script likho jo jawab ko ASSERT se check kare "
+            f"(math/logic/step-by-step verify — jaise: assert result == 42). Script CHALNE layak honi!",
+            500)) or ''
+        code = _extract_code(sol_raw)
+        _tcode = time.time()
+        ver = run_verify_code(code)
+        code_ms = int((time.time() - _tcode) * 1000)
+        sol = clean_llm(re.sub(r'```.*?```|CODE:.*', '', sol_raw, flags=re.S)) or clean_llm(sol_raw)
     crit_rounds = [0]
-    sol = clean_llm(re.sub(r'```.*?```|CODE:.*', '', sol_raw, flags=re.S)) or clean_llm(sol_raw)
     # ── STAGE 3: ADVERSARIAL CRITIC — todne ki koshish (edge cases, hallucination, CWE)! ──
     def critic(sol_txt, code_ok=False):
         crit_rounds[0] += 1
@@ -1690,7 +1761,9 @@ def verify_solve(problem, cat):
             'codeRan': ver.get('ran', False), 'codeOk': ver.get('ok', False),
             'codeOut': str(ver.get('out', ''))[:200],
             'attempt1': bool(attempt1_pass), 'criticRounds': int(crit_rounds[0]),
-            'codeMs': int(code_ms)}
+            'codeMs': int(code_ms),
+            'ensemble': {'n': _ens.get('n', 0), 'votes': _ens.get('votes', 0),
+                         'execOk': _ens.get('execOk', False), 'fams': _ens.get('fams', [])}}
 
 
 # ══════════════ 🔬 HELD-OUT EVAL (eval_sets/*.jsonl) — TRAINING SEEDHA ALAG! ══════════════
@@ -2340,6 +2413,22 @@ def _god_responders(question, n=4):
             log_error('god_respond', e)
 
 
+def _pick_swarm_workers(k=8):
+    """🔄 FAIR ROTATION (roadmap#3):3000 pool se LEAST-RECENTLY-swarm agents — sabka
+    brain/worklog grow ho, sirf pehle16 par load NAHI."""
+    ags = list(state['agents'])
+    if not ags:
+        return []
+    ags.sort(key=lambda a: a.get('last_swarm') or 0.0)
+    head = ags[:max(k * 4, 48)]          # least-used band (ties me randomness)
+    random.shuffle(head)
+    pick = head[:k]
+    ts = time.time()
+    for a in pick:
+        a['last_swarm'] = ts
+    return pick
+
+
 def swarm_sandbox(task, n=3, attachments=None, progress=None):
     """🏝️ COLONY MODE: POORA3000-agent colony SCAN → top voices →3 parallel PANELS →
     mature honest merged result. (u40: 'sare3000 combine hokar result de')
@@ -2508,56 +2597,74 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
         except Exception:
             pre_res = ''
 
-    _stage('panels')
-    # 🧩 STEP-2: PANELS —3 parallel calls, har panel =8 voices ka collective perspective
-    panels = []
-    psize = max(1, (len(sel) + n - 1) // max(1, n))
-    groups = [sel[i:i + psize] for i in range(0, len(sel), psize)][:max(1, n)]
-    _letters = ['A', 'B', 'C', 'D', 'E']
-    for gi, g in enumerate(groups):
-        bios = '\n'.join(
-            f"- {a.get('name','?')} ({a.get('skillName') or a.get('vibe') or 'agent'}; "
-            f"wisdom {round(float(((a.get('traits') or {}).get('wisdom') or 0.5)),2)})"
-            for a in g)
-        kb_txt = ('\nCOLONY KNOWLEDGE (agents ke brains se):\n' + '\n'.join(f'- {k}' for k in _kb)) if _kb else ''
-        prompt = [{'role': 'system', 'content':
-                   'Tum EK colony PANEL ho — in sabhi agents ke perspectives MILKE ek strong, '
-                   'practical, MATURE professional answer do (senior advisor jaisa: seedha, '
-                   'calm, zero bakwas/meta/echo/jokes). Har voice ka distinct point rakho agar '
-                   'ho sake. Fact verify nahi toh "pakka nahi pata" likho, number uchhalna mat. '
-                   'Hindi/Hinglish professional. Sirf numbered points ya short advice — '
-                   'koi preamble nahi. RESULT-ONLY: blaa-blaa/filler/philosophy ZERO — '
-                   'agar data diya ho toh usi pe ACTION steps do. '
-                   f'HAKIKAT: is colony mekul {len(state["agents"])} AI agents hain — '
-                   '"kitne agents" jaise sawal ka YEH number use karo. '
-                   'Koi "Panel A/B" ya label-structure mat likho — seedha jawab.'},
-                  {'role': 'user', 'content':
-                   f'TASK: {task}{att_txt}{pre_res}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
-                   'Panel ka combined mature answer (numbered points):'}]
-        panels.append((f'\U0001f310 Panel {_letters[gi]}', [a.get('name', '?') for a in g], prompt))
+    _stage('route')
+    # 🧭 T1 SWARM ROUTER (u604-tier architecture): task → atomic angles
+    _angles = ['Approach/plan (steps)', 'Key facts & numbers (verified)',
+               'Edge cases & risks', 'Verification / how to check']
+    try:
+        _rt = str(call_llm(
+            'Tum T1 SWARM ROUTER ho. Is task ko3-4 ATOMIC angles me todo '
+            '(A: ... / B: ... / C: ... / D: ...), har angle ≤10 words, seedhe title, koi bakwas '
+            f'nahi. TASK: {str(task)[:300]}', 200, lane='interactive')) or ''
+        _found = re.findall(r'[A-D][).:\s]+([^\n]{5,70})', _rt)
+        if len(_found) >= 3:
+            _angles = [_f.strip() for _f in _found[:4]]
+    except Exception:
+        pass
 
-    parts = []
-    for label, vnames, prompt in panels:
-        if time.time() - t0 > 40:
-            break
+    _stage('workers')
+    # ⚙️ T2 PARALLEL WORKER WAVE — fair-rotating pool se8 agents, har ek APNE angle par
+    workers = _pick_swarm_workers(8)
+
+    def _worker(wi_a):
+        wi, a = wi_a
+        if time.time() - t0 > 48:
+            return {'agent': f'W{wi + 1}', 'task': '', 'answer': '', 'ms': 0}
+        angle = _angles[wi % len(_angles)]
         pt = time.time()
-        ans = ''
         try:
-            _ex = ThreadPoolExecutor(max_workers=1)
-            try:
-                ans = str(_ex.submit(call_llm, prompt, max_tokens=420,
-                                     lane='interactive').result(timeout=18) or '')[:900]
-            finally:
-                _ex.shutdown(wait=False)
+            ans = str(call_llm(
+                f"Tum COLONY WORKER ho: {a.get('name', '?')} (skill: "
+                f"{a.get('skillName') or a.get('skill') or '—'}), independent thinker. "
+                f"ANGLE: {angle}\nTASK: {str(task)[:400]}{att_txt}{pre_res}\n"
+                f"Is ANGLE se5 numbered practical points do — sirf apna best contribution, "
+                f"zero filler. Fact na pata ho toh 'pakka nahi pata'. "
+                f"(Hindi/Hinglish professional, RESULT-ONLY)", 420, lane='interactive')) or ''
         except Exception:
             ans = ''
-        # maturity/meta kill (shared guards — process-describing answers = junk)
         if _meta_bad(ans) or _gib(ans):
             ans = ''
-        parts.append({'agent': label,
-                      'task': 'Voices: ' + ', '.join(vnames[:8]) +
-                              ('…' if len(vnames) > 8 else ''),
-                      'answer': ans, 'ms': int((time.time() - pt) * 1000)})
+        return {'agent': f'W{wi + 1}:{a.get("name", "?")}', 'task': 'angle: ' + angle[:60],
+                'answer': ans, 'ms': int((time.time() - pt) * 1000)}
+
+    with ThreadPoolExecutor(max_workers=8) as _wex:
+        parts = list(_wex.map(_worker, list(enumerate(workers))))
+
+    _stage('critics')
+    # 🔍 T3 ADVERSARIAL CRITIC WAVE — candidate todо: hallucination / edge / contradiction
+    _cand = '\n\n'.join(f"[{p['agent']}] {p['answer']}" for p in parts if p['answer'])[:2500]
+
+    def _critic(ci):
+        if time.time() - t0 > 60 or not _cand:
+            return ''
+        try:
+            note = str(call_llm(
+                f"Tum T3 ADVERSARIAL CRITIC ho #{ci + 1} — CANDIDATE me SEEDHE flaws nikalo: "
+                f"hallucinated numbers, galat logic, missing edge cases, contradiction. "
+                f"TASK: {str(task)[:250]}\nCANDIDATE:\n{_cand[:1500]}\n"
+                f"FORMAT: har line '- <flaw> (fix: ...)' (max4 lines). Koi flaw NAHI ho toh "
+                f"'CLEAN' likho. (Hindi/English mix)", 300, lane='interactive')) or ''
+        except Exception:
+            note = ''
+        if _meta_bad(note) or _gib(note):
+            note = ''
+        return note
+
+    with ThreadPoolExecutor(max_workers=4) as _cex:
+        notes = [x for x in _cex.map(_critic, range(4)) if x and 'CLEAN' not in x[:24]]
+    if notes:
+        parts.append({'agent': 'VERIFY', 'task': 'adversarial critic notes',
+                      'answer': 'Critic notes:\n' + '\n'.join(notes[:4])[:700], 'ms': 0})
 
     _stage('merge')
     # 🔀 STEP-3: MERGE — teeno panel MILKE final mature deliverable
@@ -2587,8 +2694,21 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
     if parts and not answered:
         final = ('Colony ke panels abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
                  'bina jhoot ke! Thodi der baad phir se chalo 🙏')
-    elif answered and time.time() - t0 < 70:
+    elif answered and time.time() - t0 < 85:
         joined = '\n\n'.join(f"[{pp['agent']}] {pp['answer']}" for pp in answered)
+        _skbm = ''
+        try:
+            _sk = state['world'].get('swarmKB') or []
+            _qt = set(re.findall(r'[a-z]{4,}', str(task).lower()))
+            def _ov(x):
+                return len(_qt & set(re.findall(r'[a-z]{4,}', str((x or {}).get('task', '')).lower())))
+            _sk = sorted(_sk, key=lambda x: -_ov(x))
+            if _sk and _ov(_sk[0]) >= 1:
+                _skbm = ('\nSWARM MEMORY (verified past insights — agar related ho toh '
+                         'use karo):\n- ' +
+                         '\n- '.join(str(x.get('insight', ''))[:200] for x in _sk[:2]))
+        except Exception:
+            _skbm = ''
         _msys = ('Colony merger — sabhi panel ke answers MILKE ek MATURE, complete final '
                  'deliverable banao (senior-advisor tone: seedha, calm, zero bakwas). '
                  'User ko Gemini/GPT/Claude TOP models se BEHTAR senior-expert level jawab '
@@ -2605,7 +2725,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                     return str(_mm.submit(call_llm, [
                         {'role': 'system', 'content': _msys},
                         {'role': 'user', 'content':
-                         f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}' +
+                         f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}' + _skbm +
                          ('\n\nVARIATION: thoda alag angle se par SAME facts.' if _i else '')}],
                         max_tokens=560, lane='interactive').result(timeout=15) or '')[:1400]
                 finally:
@@ -2744,6 +2864,15 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                            '', str(final)).strip()
             final = (f'Total agents: {_n:,} — is colony me KUL {_n} AI '
                      f'agents hain (yehi sacchi sankhya hai 🏝️).\n\n' + str(final))
+    # 🧠 SHARED SWARM MEMORY (roadmap#3): verified insight = agle agents ka fayda
+    try:
+        if final and len(str(final)) > 80 and 'pakka nahi pata' not in str(final)[:140]:
+            _kbw = state['world'].setdefault('swarmKB', [])
+            _kbw.insert(0, {'t': time.time(), 'task': str(task)[:120],
+                            'insight': str(final)[:300]})
+            del _kbw[40:]
+    except Exception:
+        pass
     _stage('done')
     return {'ok': True, 'task': task, 'plan': plan_lines, 'parts': parts,
             'final': final, 'scan': scan,
