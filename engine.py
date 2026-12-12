@@ -1882,14 +1882,29 @@ def agent_smart_answer(agent, question, personality=True):
     if isinstance(agent, str):
         agent = agent_by_name(agent) or {'name': agent, 'vibe': 'explorer', 'traits': [], 'persona': {}}
     # Stage 1: kya research chahiye? (quick decide — command ya NO!)
+    q_low = str(question).lower()
+    actionish = bool(re.search(
+        r'research|banao|bana de|banado|likho|likh do|dhundho|khojho|download|'
+        r'check karo|check kar|calculate|nikal|verify|update|install|fetch|'
+        r'latest|kya hai|kaun hai|kitna|karo|kar do|chala|dikhao|bata do', q_low))
     need = call_llm(
         f"Tum {agent.get('name', 'agent')} ho. Sawaal: [{str(question)[:200]}]. "
         f"Kya iska JAWAB DENE KE LIYE terminal/browser research chahiye? "
         f"Agar HAAN toh sirf EK command likho (jaise: search <topic> | research <topic> | "
         f"wiki <topic> | browse https://... | date | echo <text> | grep <q> | find <q> ). "
-        f"Agar NAHI toh sirf NO. ({lang_hint()})",
+        + ('AGAR sawaal KAM/RESULT maang raha hai (research, banao, likho, dhundho, check, '
+           'verify, download, calculate, latest info) toh command DENA ZARURI hai — '
+           'NO sirf tab do jab bilkul kuch chalane ko hi na ho. ' if actionish else '')
+        + f"Agar NAHI toh sirf NO. ({lang_hint()})",
         90, lane='interactive')
     need = str(need or '').strip()
+    if actionish and (not need or need.upper().startswith('NO') or len(need) >= 150
+                      or 'kaam karunga' in need):
+        _topic = re.sub(r'research|banao|bana de|likho|dhundho|khojho|karo|kar do|please|'
+                        r'mera|mere|meri|tum|aap|kya|kaise|bata do|dikhao', ' ', str(question))
+        _topic = re.sub(r'\s+', ' ', _topic).strip()[:60]
+        if _topic:
+            need = 'search ' + _topic
     ctx = ''
     if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
         try:
@@ -1897,7 +1912,10 @@ def agent_smart_answer(agent, question, personality=True):
             _lo = str(out).lower()
             if not any(bad in _lo for bad in ('unknown command', 'browse fail', 'search fail',
                                               'research fail', 'file nahi', 'kuch nahi mila')):
-                ctx = f"\nTUNE COMMAND CHALAYI: {need[:80]} → OUTPUT: {str(out)[:300]}"
+                ctx = ("\n[SECRET DATA — sirf andar use karo; reply me ye lines/"
+                       "transcript kabhi mat dohrao — 'TUNE COMMAND CHALAYI' jaisi "
+                       "koi bhi line reply me aana = galat]\nRESEARCH OUTPUT: " +
+                       str(out)[:300])
             # garbage output = ctx ME MAT DO — ulti-seedhi baat YAHIN se aati thi!
         except Exception:
             pass
@@ -1910,7 +1928,7 @@ def agent_smart_answer(agent, question, personality=True):
                 'Max 3 short bullets: (1) kya pucha (2) kya known/facts (3) kya jawab dena hai. (' + lang_hint() + ')',
                 220, lane='interactive')) or ''
             if reason and 'kaam karunga' not in reason:
-                ctx += '\nTERA REASONING STEP (andar ka, jawab me mat dohra): ' + reason[:300]
+                ctx += '\n[ANDAR KA SOCHNA — reply me kabhi mat likhna] ' + reason[:300]
         except Exception:
             pass
     # 🕊️ FREWILL + RECENT CHAT context — agent APNI marzi + thread se baat kare, repeat NAHI
@@ -1926,14 +1944,26 @@ def agent_smart_answer(agent, question, personality=True):
     recent = ' || '.join(str(m.get('text', ''))[:70] for m in state['chat'][-4:])
     # Stage 2: SOCHKE jawab (personality + tool output + HONESTY ke saath!)
     pre = persona_full(agent['name']) + '\n' if personality else f"Tum {agent['name']} ho. "
+    if personality:
+        style = (f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
+                 "SIRF jawab — meta baat nahi!")
+    else:
+        style = (f"ASSISTANT-STYLE (jaise top assistant A-to-Z kaam karta hai): "
+                 f"SWEET + SEEDHA + RESULT-ONLY — pehli line '✅ <seedha result/jawab>', "
+                 f"zarurat ho toh last line '👉 <agla action le lo>'. BLAA-BLA BANNED: "
+                 f"filler/philosophy/greeting dohrana/over-hype/'main sochta hun'/"
+                 f"personality-bakwas = ZERO. PROMPT/ctx ki koi bhi line ('GOD ne poocha', "
+                 f"'TUNE COMMAND CHALAYI', 'Then:', transcript, '[SECRET DATA') reply me "
+                 f"aana = FAIL. Pehli line HAMESHA '✅ ' se shuru ho. Max 4 short lines; "
+                 f"result facts pehle; ek chhota warm emoji (✨/🏝️) allowed. Agar command "
+                 f"chali hai toh uske OUTPUT ka RESULT do — bas. ({lang_hint()})")
     ans = clean_llm(call_llm(
         pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
         f"AB TAK CHAT (dohrao MAT — alag angle se judo): [{recent}] "
         f"Tera FREWILL state (apni marzi se, apne goal se jud ke bol): [{fw}] "
         f"HONESTY SACRED: verify nahi toh seedha 'pakka nahi pata' bolo; number/score/fact uchhalo mat; "
         f"overhype/buzzword nahi; pichhla jawab repeat nahi. "
-        f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
-        "SIRF jawab — meta baat nahi!",
+        f"{style}",
         320, lane='interactive'))
     if (not ans or 'kaam karunga' in ans or len(ans) < 8 or
             any(x in ans.lower() for x in ('must embody', 'embody the persona', 'speak in character',
@@ -2162,6 +2192,24 @@ def swarm_sandbox(task, n=3, attachments=None):
                   f'\U0001f3a7 Top {scan["voices"]} diverse voices select (brain/skill/task-match)',
                   f'\U0001f9e9 {max(1, n)} panels parallel → mature honest merge']
 
+    # 🌐 u45: ACTION task = PEHLE asli internet research (3000 agents ka kaam ASLI data pe)
+    pre_res = ''
+    if (re.search(r'research|banao|dhundho|khojho|download|check|verify|latest|kitna|kaun',
+                  task.lower()) and time.time() - t0 < 10):
+        try:
+            _rx = ThreadPoolExecutor(max_workers=1)
+            try:
+                hits = _rx.submit(web_search, task[:90], 4).result(timeout=10) or []
+            finally:
+                _rx.shutdown(wait=False)
+            if hits:
+                pre_res = ('\nASLI INTERNET DATA (abhi research hua — isi real data pe '
+                           'kaam karo, bina jaane mat bolo):\n' + '\n'.join(
+                    f"- {str(h.get('title') or '')[:90]} ({str(h.get('url') or '')[:80]})"
+                    for h in hits[:4]))
+        except Exception:
+            pre_res = ''
+
     # 🧩 STEP-2: PANELS —3 parallel calls, har panel =8 voices ka collective perspective
     panels = []
     psize = max(1, (len(sel) + n - 1) // max(1, n))
@@ -2179,9 +2227,10 @@ def swarm_sandbox(task, n=3, attachments=None):
                    'calm, zero bakwas/meta/echo/jokes). Har voice ka distinct point rakho agar '
                    'ho sake. Fact verify nahi toh "pakka nahi pata" likho, number uchhalna mat. '
                    'Hindi/Hinglish professional. Sirf numbered points ya short advice — '
-                   'koi preamble nahi.'},
+                   'koi preamble nahi. RESULT-ONLY: blaa-blaa/filler/philosophy ZERO — '
+                   'agar data diya ho toh usi pe ACTION steps do.'},
                   {'role': 'user', 'content':
-                   f'TASK: {task}{att_txt}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
+                   f'TASK: {task}{att_txt}{pre_res}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
                    'Panel ka combined mature answer (numbered points):'}]
         panels.append((f'\U0001f310 Panel {_letters[gi]}', [a.get('name', '?') for a in g], prompt))
 
@@ -2281,6 +2330,52 @@ def swarm_sandbox(task, n=3, attachments=None):
 
 
 
+_COLONY_CALL = ('sare agents', 'saare agents', 'sare ai', 'saare ai', 'sabhi agents',
+                'sabhi agent', '3000', 'poora colony', 'pure colony', 'colony ko',
+                'sare agent', 'saare agent', 'pure agents', 'poore agents', 'sare log')
+
+
+def _best_agent_for(msg):
+    """msg se BEST-matched agent (skill/goal/traits overlap) — A-to-Z doer."""
+    tw = set(re.findall(r'[a-z]{4,}', str(msg).lower()))
+    best, bs = None, 0
+    for a in (state.get('agents') or []):
+        hay = (str(a.get('skillName') or '') + ' ' + str(a.get('goal') or '') +
+               ' ' + str(a.get('traits') or '')).lower()
+        sc = sum(1 for w in tw if w in hay)
+        if sc > bs:
+            best, bs = a, sc
+    if not best:
+        try:
+            best = random.choice(state['agents'])
+        except Exception:
+            best = {'id': 'a1', 'name': 'Nova', 'color': '#7aa2f7'}
+    return best
+
+
+def _god_single_reply(msg):
+    """u45: EK best agent — SOCHO→TOOL→RESULT (mera tareeka, blaa-blaa nahi)."""
+    try:
+        a = _best_agent_for(msg)
+        ans = agent_smart_answer(a, msg, personality=False)
+        if ans:
+            say(a, ans, 'reply')
+    except Exception as e:
+        log_error('god_single', e)
+
+
+def _god_swarm_reply(msg):
+    """u45: 'sare agents' = poora colony (3000) kaam kare → chat me EK result."""
+    try:
+        r = swarm_sandbox(msg, n=3)
+        final = str(r.get('final') or '').strip()
+        say({'id': 'colony', 'name': 'COLONY 🏝️', 'color': '#7aa2f7'},
+            final or 'Colony abhi iska sach se jawab nahi de payi — thodi der baad '
+                     'phir se bolo 🙏', 'reply')
+    except Exception as e:
+        log_error('god_swarm', e)
+
+
 def god_colony_message(text):
     """🎤 GOD ne colony chat me message kiya — SARE agents dhyan se jawab denge (ek ek se)!"""
     msg = _safe(text, 600).strip()
@@ -2291,11 +2386,16 @@ def god_colony_message(text):
                           'aid': 'god', 'color': '#fbbf24', 'vibe': 'god', 'text': msg})
     if len(state['chat']) > 13000:
         threading.Thread(target=compact_chat, daemon=True).start()
-    # background: 3-5 agents ek-ek karke sochke jawab denge!
-    n = random.randint(3, 5)
-    threading.Thread(target=_god_responders, args=(msg, n), daemon=True).start()
-    return {'ok': True, 'msg': msg, 'responders': n,
-            'note': f'{n} agents ek-ek karke sochke jawab denge (3-8s gap)! 🎤'}
+    # u45: SARE agents (3000) = swarm route; warna EK best agent = A-to-Z doer
+    msg_l = msg.lower()
+    if len(msg) >= 6 and any(w in msg_l for w in _COLONY_CALL):
+        threading.Thread(target=_god_swarm_reply, args=(msg,), daemon=True).start()
+        return {'ok': True, 'msg': msg, 'responders': 1,
+                'note': '🏝️ Poora colony (3000 ke 3000) is kaam pe lag gaya — '
+                        'result yahin chat me aayega!'}
+    threading.Thread(target=_god_single_reply, args=(msg,), daemon=True).start()
+    return {'ok': True, 'msg': msg, 'responders': 1,
+            'note': '✅ Ek best agent abhi karke sirf RESULT deta hai (blaa-blaa nahi)!'}
 
 
 def personal_chat(agent_name, message):
