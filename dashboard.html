@@ -353,11 +353,10 @@
   <main class="main">
     <div class="topbar">
       <button class="btn ghost" id="menu-btn" style="display:none">☰</button>
-      <h1 id="page-title">🏝️ <span class="grad">COLONY SANDBOX</span></h1>
+      <h1 id="page-title">🏝️ <span class="grad">COLONY</span></h1>
       <div class="spacer"></div>
       <div class="chip g"><span class="pulse"></span> LIVE</div>
       <div class="chip">🕐 <b id="clock">--:--:--</b></div>
-      <div class="chip">🐍 <b>python</b></div>
     </div>
 
     <!-- ═══ OVERVIEW ═══ -->
@@ -485,7 +484,6 @@
           <section class="greeting">
             <div>
               <h1>Hello, <span>let's build and verify.</span></h1>
-              <p>Calm workspace — colony scan hoti hai, agents milke sochte hain, phir ek honest best result yahin aayega.</p>
             </div>
           </section>
         </div>
@@ -769,7 +767,7 @@ function toast(msg, ok){
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = '.4s'; setTimeout(() => t.remove(), 420); }, 3600);
 }
 
-const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', sandbox:'🏝️ COLONY SANDBOX', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
+const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', sandbox:'🏝️ COLONY', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
 function showPage(pg){
   pg = 'sandbox';   // u49: dashboard = sirf Sandbox — kahi aur jaana hi nahi
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
