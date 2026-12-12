@@ -637,18 +637,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     <!-- ═══ COLONY SANDBOX (chat-style: messages upar, typing niche) ═══ -->
     <section class="page active" id="p-sandbox">
       <div class="card" style="display:flex; flex-direction:column; height:calc(100vh - 175px); min-height:440px; max-height:920px;">
-        <h2><span class="ic">🏝️</span>Colony Sandbox — 3000 agents milkar strongest result denge!</h2>
         <div class="sw-thread" id="sw-thread">
           <section class="greeting">
             <div>
               <h1>Hello, <span>let's build and verify.</span></h1>
               <p>Calm workspace — colony scan hoti hai, agents milke sochte hain, phir ek honest best result yahin aayega.</p>
-            </div>
-            <div class="starters">
-              <button class="starter" onclick="swFill('page','3 saving tips short me batao')"><span class="starter-label">3 saving tips</span><span class="starter-hint">Practical paisa-bachat, short me</span></button>
-              <button class="starter" onclick="swFill('page','Online earning kaise shuru karun — chhota plan do')"><span class="starter-label">Earning plan</span><span class="starter-hint">Step-by-step shuruaat ka roadmap</span></button>
-              <button class="starter" onclick="swFill('page','Aaj colony ne kya kiya — short update do')"><span class="starter-label">Colony update</span><span class="starter-hint">Aaj ka live summary, sach ke saath</span></button>
-              <button class="starter" onclick="swFill('page','Mere savings goal ke liye realistic monthly plan banao')"><span class="starter-label">Savings plan</span><span class="starter-hint">Goal → monthly steps, honest numbers</span></button>
             </div>
           </section>
         </div>
