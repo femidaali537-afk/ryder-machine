@@ -23,17 +23,24 @@ t0 = time.time()
 res = {}
 
 
-def run(name, fn):
+def run(name, fn, gap=18):
     print('▶', name, flush=True)
     s = time.time()
     try:
         r = fn()
+        # cooldown-victim detect: score0 AND <5s = instant-empty (sab provider cooling) → ek retry
+        if isinstance(r, dict) and r.get('ok') and r.get('score') == 0 and (time.time() - s) < 5:
+            print('  ⏳ instant-zero (provider cooldown?) —60s baad retry…', flush=True)
+            time.sleep(60)
+            s = time.time()
+            r = fn()
         res[name] = r
         slim = {k: v for k, v in r.items() if k != 'detail'}
         print('  →', json.dumps(slim)[:320], f'({round(time.time()-s)}s)', flush=True)
     except Exception as e:
         res[name] = {'ok': False, 'err': str(e)[:200]}
         print('  ✗', str(e)[:200], flush=True)
+    time.sleep(gap)   # bench gap — breaker ko rest
 
 
 run('sample_logic', lambda: engine.eval_run('sample_logic'))

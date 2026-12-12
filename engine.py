@@ -1801,6 +1801,7 @@ def eval_run(bench_id):
         ok = bool(ans) and (norm == ans or ans in norm or norm in ans and len(norm) >= 2)
         passed += bool(ok)
         detail.append({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)})
+        time.sleep(0.15)   # u61 pacing — rapid-fire = circuit-breaker cooldown = bogus zeros
     score = round(100.0 * passed / len(items))
     state.setdefault('evalResults', {})[bench_id] = {
         't': now(), 'n': len(items), 'passed': passed, 'score': score,
