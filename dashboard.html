@@ -363,11 +363,11 @@
 
   <main class="main">
     <div class="topbar">
-      <button class="btn ghost" id="menu-btn" title="Chats menu" onclick="toggleChatMenu()">☰</button>
       <h1 id="page-title">🏝️ <span class="grad">COLONY</span></h1>
       <div class="spacer"></div>
       <div class="chip g"><span class="pulse"></span> LIVE</div>
       <div class="chip">🕐 <b id="clock">--:--:--</b></div>
+      <button class="btn ghost" id="menu-btn" title="Chats menu" onclick="toggleChatMenu()">☰</button>
     </div>
 
     <!-- ═══ CHATS MENU (top-left ☰ drawer — saved chats) ═══ -->
@@ -858,6 +858,8 @@ function drawSpark(id, key, color){
 }
 
 async function refreshAll(){
+  // u55: KEEP-ALIVE — h15s me ek tiny ping (Render free-tier sleep =503 ka ROOT)
+  fetch('/api/version', {cache:'no-store'}).catch(function(){});
   return;   // u49: sandbox-only dashboard — koi extra page/polling nahi (clock alag chalta hai)
   try {
     // ⚡ PARALLEL fetch — pehle SEQUENTIAL tha (on-chain slow = SAB khaali dikhta tha!)
@@ -1158,12 +1160,20 @@ async function runSwarm(which){
     swScroll(ids.th);
   };
   let jid = null;
-  for (let att = 0; att < 2 && !jid; att++) {
+  // u55:503/cold-start = auto-wait + retry (permanent fix — error tabhi dikhe jab sab retry bhi fail)
+  const delays = [0, 3000, 7000, 15000];
+  for (let att = 0; att < delays.length && !jid; att++) {
+    if (delays[att]) {
+      const el = $(tid);
+      if (el) el.innerHTML = '🏝️ server boot/deploy me hai — apne aap retry ho raha hai, ruko…<span class="cursor"></span>';
+      await new Promise(x => setTimeout(x, delays[att]));
+    }
     const j = await j2('/api/swarm', body);          // j2 = POST helper (j1 EXISTS NAHI tha!)
     if (j && j.busy) { fail(j.msg || 'Colony abhi kaam kar rahi hai — ruko!'); return; }
     if (j && j.ok && j.job) { jid = j.job; break; }
-    if (att === 0) { await new Promise(x => setTimeout(x, 700)); }
-    else { fail((j && (j.error || j.err)) || 'Network issue — thodi der baad try karo 🙏'); return; }
+    const transient = !j || /503|deploy|Network|restart|response/i.test(String((j && (j.error || j.err)) || ''));
+    if (!transient && att >= 1) { fail((j && (j.error || j.err)) || 'swarm fail — thodi der baad try karo 🙏'); return; }
+    if (att === delays.length - 1) { fail((j && (j.error || j.err)) || 'Server abhi busy/deploy me hai — thodi der baad try karo 🙏 (auto-retry chal tha)'); return; }
   }
   if (!jid) { fail('Network issue — thodi der baad try karo 🙏'); return; }
   let r = null;
@@ -1181,9 +1191,9 @@ async function runSwarm(which){
       if (resp.ok && ct.includes('json')) st = await resp.json();
     } catch (e) {}
     if (st && st.ok === false && /job nahi mila/i.test(String(st.error || '')) && !resubbed) {
-      resubbed = true;                       // server restart → purana job gaya — naya maango
       const jr = await j2('/api/swarm', body);
-      if (jr && jr.ok && jr.job) { jid = jr.job; continue; }
+      if (jr && jr.ok && jr.job) { resubbed = true; jid = jr.job; continue; }
+      // resubmit POST bhi503 me fail → flag FALSE rehta hai → agli poll (2s) pe phir try
     }
     if (st && !st.done && st.stage && STAGE_TXT[st.stage]) {
       const el = $(tid); if (el) el.innerHTML = '🏝️ ' + STAGE_TXT[st.stage] + '<span class="cursor"></span>';
