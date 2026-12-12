@@ -54,11 +54,11 @@ def run(name, fn, gap=18):
 
 run('sample_logic', lambda: engine.eval_run('sample_logic'))
 run('gpqa_diamond', lambda: engine.eval_run('gpqa_diamond'))
-run('gpqa_diamond.system', lambda: engine.eval_run('gpqa_diamond', track='system'), gap=75)   # u67: cooldown rest
 run('math500', lambda: engine.eval_run('math500'))
-run('math500.system', lambda: engine.eval_run('math500', track='system'), gap=75)
 run('livecodebench', lambda: engine.eval_code_run('livecodebench', n_items=6, samples=4))
 run('arcagi2', lambda: engine.eval_arcagi2(n_tasks=8))
+run('gpqa_diamond.system', lambda: engine.eval_run('gpqa_diamond', track='system'), gap=75)   # u67: cooldown rest
+run('math500.system', lambda: engine.eval_run('math500', track='system'), gap=75)
 
 out = {'t': time.time(), 'ms': int((time.time() - t0) * 1000), 'results': res}
 here = os.path.dirname(os.path.abspath(__file__))
