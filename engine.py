@@ -2379,7 +2379,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                      'TASK: ' + str(task) + (pre_res or '') + (att_txt or '') +
                      (('\nCOLONY KB: ' + '; '.join(str(k)[:120] for k in _kb[:6]))
                       if _kb else '')}],
-                    max_tokens=380, lane='interactive').result(timeout=18) or '')[:1200]
+                    max_tokens=380, lane='interactive').result(timeout=14) or '')[:1200]
             finally:
                 _fx.shutdown(wait=False)
             if _fb and not _meta_bad(_fb) and not _gib(_fb):
@@ -2389,30 +2389,54 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
     if parts and not answered:
         final = ('Colony ke panels abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
                  'bina jhoot ke! Thodi der baad phir se chalo 🙏')
-    elif len(answered) == 1:
-        final = answered[0]['answer']
-    elif answered and time.time() - t0 < 64:
+    elif answered and time.time() - t0 < 70:
         joined = '\n\n'.join(f"[{pp['agent']}] {pp['answer']}" for pp in answered)
-        try:
-            _mx = ThreadPoolExecutor(max_workers=1)
+        _msys = ('Colony merger — sabhi panel ke answers MILKE ek MATURE, complete final '
+                 'deliverable banao (senior-advisor tone: seedha, calm, zero bakwas). '
+                 'User ko Gemini/GPT/Claude TOP models se BEHTAR senior-expert level jawab '
+                 'chahiye — practical, specific, jahan data ho source ke saath, blaa-blaa '
+                 'ZERO. Sirf panel ke diye gaye points use karo; BAHAR se koi naya fact/'
+                 'tool/number ghusana mat (hallucination = sabse bada paap); verify nahi '
+                 'hua toh uchhalna mat ("pakka nahi pata"); filler nahi. Sirf final answer. '
+                 '"Panel A:/Panel B:", "[name]" ya koi section-label BILKUL mat likho — '
+                 'woh andar ki baat hai, bahar sirf seedha jawab aaye.')
+        def _one_merge(_i):
             try:
-                final = str(_mx.submit(call_llm, [
-                    {'role': 'system', 'content':
-                     'Colony merger — teeno panel ke answers MILKE ek MATURE, complete final '
-                     'deliverable banao (senior-advisor tone: seedha, calm, zero bakwas). '
-                     'Sirf panel ke diye gaye points use karo; BAHAR se koi naya fact/tool/'
-                     'number ghusana mat (hallucination = sabse bada paap); verify nahi hua '
-                     'toh uchhalna mat ("pakka nahi pata"); filler nahi. Sirf final answer. '
-                     '"Panel A:/Panel B:", "[name]" ya koi section-label BILKUL mat likho — '
-                     'woh andar ki baat hai, bahar sirf seedha jawab aaye.'},
-                    {'role': 'user', 'content': f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}'}],
-                    max_tokens=520, lane='interactive').result(timeout=20) or '')[:1500]
-            finally:
-                _mx.shutdown(wait=False)
-        except Exception:
-            final = ''
-        if final and (_meta_bad(final) or _gib(final)):
-            final = ''
+                _mm = ThreadPoolExecutor(max_workers=1)
+                try:
+                    return str(_mm.submit(call_llm, [
+                        {'role': 'system', 'content': _msys},
+                        {'role': 'user', 'content':
+                         f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}' +
+                         ('\n\nVARIATION: thoda alag angle se par SAME facts.' if _i else '')}],
+                        max_tokens=560, lane='interactive').result(timeout=15) or '')[:1400]
+                finally:
+                    _mm.shutdown(wait=False)
+            except Exception:
+                return ''
+        with ThreadPoolExecutor(max_workers=2) as _mpool:      # u57: BEST-OF-2 (self-consistency)
+            _cands = list(_mpool.map(_one_merge, (0, 1)))
+        def _mscore(f):
+            if not f or _meta_bad(f) or _gib(f):
+                return -1.0
+            if re.search(r'\bPanel\s+[A-Z]\s*[:\-]', str(f)):
+                return -1.0
+            _tw = set()
+            for pp in answered:
+                _tw |= set(re.findall(r'[a-z]{6,}', str(pp.get('answer', '')).lower()))
+            _fl = str(f).lower()
+            _hit = sum(1 for w in _tw if w in _fl)
+            _ratio = (_hit / len(_tw)) if _tw else 0.5
+            return (_ratio * 2.0 + min(len(str(f)), 900) / 900.0 +
+                    (0.5 if re.search(r'\d', str(f)) else 0.0))
+        final = ''
+        _bs, _bf = -1.0, ''
+        for _c in _cands:
+            _s = _mscore(_c)
+            if _s > _bs:
+                _bs, _bf = _s, _c
+        if _bs >= 0:
+            final = _bf
         if not final:
             # u44: ONE strict retry — seedha jawab maango (meta-description = galat)
             try:
@@ -2427,7 +2451,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                          'BILKUL mat likho (woh galat hai). Sirf panel ke points; bahar se '
                          'koi fact nahi; verify na hua ho toh sach bol do. '
                          '"Panel A:/B:" labels bhi BANNED — seedha jawab, koi structure nahi.'}],
-                        max_tokens=520, lane='interactive').result(timeout=20) or '')[:1500]
+                        max_tokens=520, lane='interactive').result(timeout=14) or '')[:1400]
                 finally:
                     _mx2.shutdown(wait=False)
             except Exception:
@@ -2442,6 +2466,16 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
             _hit = sum(1 for w in _tw2 if w in _fl)
             if _tw2 and _hit < max(2, int(len(_tw2) * 0.25)):
                 final = ''
+    if not final:
+        final = '\n\n'.join(f"\u25aa\ufe0f {pp['agent']}: {pp['answer']}"
+                             for pp in (answered or parts)) or \
+                'Colony abhi jawab nahi payi — sach: pakka nahi pata abhi 🙏'
+    # 📎 honest attachment notes — vision nahi hai toh bol do, chup nahi
+    non_text = [str(a.get('name') or 'file') for a in atts if not a.get('text')]
+    if final and non_text:
+        final += ('\n\n📎 Note: ' + ', '.join(non_text) +
+                  ' — colony me abhi vision/video processing NAHI (sach: dekh nahi sakte). '
+                  'TEXT files hi padhe ja sakte hain 🙏')
     # u54: PANEL-LEAK post-guard — weak model "Panel A:" structure chhod deta hai
     if final and re.search(r'\bPanel\s+[A-Z]\s*[:\-]', str(final)):
         try:
@@ -2453,7 +2487,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                      '\n\nRULE: Is data ka SEEDHA jawab do. "Panel A/B", section-labels '
                      'ya kisi tarah ka structure BILKUL mat likho — andar ki baat bahar '
                      'mat aaye. Agar data me answer nahi toh sach bol do.'}],
-                    max_tokens=420, lane='interactive').result(timeout=18) or '')[:1500]
+                    max_tokens=420, lane='interactive').result(timeout=13) or '')[:1400]
             finally:
                 _lx.shutdown(wait=False)
         except Exception:
@@ -2485,8 +2519,10 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                          '\n\nRULE: Sirf TASK ka seedha jawab do (numbered points). '
                          'Previous wala data related ho toh use karo; related na ho toh '
                          'apne dimag se seedha jawab — bina naye fact uchale, na pata ho '
-                         'toh "pakka nahi pata". Koi structure/label nahi.'}],
-                        max_tokens=420, lane='interactive').result(timeout=18) or '')[:1500]
+                         'toh "pakka nahi pata". Koi structure/label nahi. '
+                         'APNE JAWAB ME TASK ke kam se kam2 content words dohrao '
+                         '(jaise task me "earning/plan" ho toh jawab me bhi yahi words).'}],
+                        max_tokens=420, lane='interactive').result(timeout=13) or '')[:1400]
                 finally:
                     _rx.shutdown(wait=False)
             except Exception:
@@ -2500,16 +2536,16 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
             final = ('Sach bolu — is sawal ka theek se jawab nahi ban paaya abhi '
                      '(provider ne galat direction me chhoda). Pakka nahi pata, '
                      'bina jhoot ke! Thodi der baad phir se poochho 🙏')
-    if not final:
-        final = '\n\n'.join(f"\u25aa\ufe0f {pp['agent']}: {pp['answer']}"
-                             for pp in (answered or parts)) or \
-                'Colony abhi jawab nahi payi — sach: pakka nahi pata abhi 🙏'
-    # 📎 honest attachment notes — vision nahi hai toh bol do, chup nahi
-    non_text = [str(a.get('name') or 'file') for a in atts if not a.get('text')]
-    if final and non_text:
-        final += ('\n\n📎 Note: ' + ', '.join(non_text) +
-                  ' — colony me abhi vision/video processing NAHI (sach: dekh nahi sakte). '
-                  'TEXT files hi padhe ja sakte hain 🙏')
+    # u56: AGENT-COUNT guard — "kitne agents" sawal me COUNT deterministic (relevance-gate
+    # short-task pe skip, panel voices ginta hai) — galat-count line hatao + sacchi sankhya upar.
+    _n = len(state.get('agents') or [])
+    if _n and re.search(r'kitne\s+(?:ai\s+)?agents|how\s+many\s+(?:ai\s+)?agents|'
+                         r'total\s+agents|agents?\s+(?:ho|hain|count)\b', str(task), re.I):
+        if not re.search(r'\b' + str(_n) + r'\b|\b' + f'{_n:,}' + r'\b', str(final)):
+            final = re.sub(r'(?i)^.*total\s+agents?\s*(?:count)?\s*[:\-]\s*\d+[^\n]*\n?',
+                           '', str(final)).strip()
+            final = (f'Total agents: {_n:,} — is colony me KUL {_n} AI '
+                     f'agents hain (yehi sacchi sankhya hai 🏝️).\n\n' + str(final))
     _stage('done')
     return {'ok': True, 'task': task, 'plan': plan_lines, 'parts': parts,
             'final': final, 'scan': scan,
