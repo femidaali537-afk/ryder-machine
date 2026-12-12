@@ -2689,7 +2689,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
         except Exception:
             _stq = ''
         _stq = clean_llm(_stq) or ''
-        if not _stq or _meta_bad(_stq) or _gib(_stq):
+        # NOTE: _meta_bad/_gib = swarm_sandbox ke ANDAR baad me define hote hain (nested) —
+        # early-branch unhe call nahi kar sakti (UnboundLocalError). Inline lazy/empty check:
+        if not _stq or 'kaam karunga' in _stq or len(_stq.strip()) < 3:
             _stq = ('Main bilkul theek hun, shukriya! 🏝️ Aap batao — aaj kya kaam hai? '
                     'Koi plan/tips chahiye toh seedha likho, colony turant jut jayega 🙌')
         return {'ok': True, 'task': task, 'plan': [], 'parts': [], 'final': _stq,
