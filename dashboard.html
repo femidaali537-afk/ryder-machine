@@ -1020,24 +1020,49 @@ async function runSwarm(which){
   const tid = 'sw-typing-' + which + '-' + Date.now();
   th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ colony 3000 agents kaam kar rahe hain… (30–90s — free providers vary)</div>');
   swScroll(ids.th);
-  const r = await j2('/api/swarm', {
+  const body = {
     task: t || 'File/attachments ke basis par best practical answer do',
     attachments: attsSent.map(function(a){
       return {name:a.name, size:a.size, type:a.type, text:a.text||'', isImage:!!a.isImage, isVideo:!!a.isVideo};
     })
-  });
+  };
+  // u43: INSTANT job + polling — long POST = mobile "Load failed" root cause
+  const fail = function(msg){
+    window._swBusy = false;
+    const tip0 = $(tid); if(tip0) tip0.remove();
+    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL(msg) + '</div></div>');
+    swScroll(ids.th);
+  };
+  let jid = null;
+  for (let att = 0; att < 2 && !jid; att++) {
+    const j = await j2('/api/swarm', body);          // j2 = POST helper (j1 EXISTS NAHI tha!)
+    if (j && j.busy) { fail(j.msg || 'Colony abhi kaam kar rahi hai — ruko!'); return; }
+    if (j && j.ok && j.job) { jid = j.job; break; }
+    if (att === 0) { await new Promise(x => setTimeout(x, 700)); }
+    else { fail((j && (j.error || j.err)) || 'Network issue — thodi der baad try karo 🙏'); return; }
+  }
+  if (!jid) { fail('Network issue — thodi der baad try karo 🙏'); return; }
+  let r = null;
+  for (let i = 0; i < 90; i++) {                 // poll 2s × 90 = max 3 min
+    await new Promise(x => setTimeout(x, 2000));
+    let st = null;
+    try {
+      const resp = await fetch('/api/swarm/status?job=' + encodeURIComponent(jid));
+      const ct = (resp.headers.get('content-type') || '');
+      if (resp.ok && ct.includes('json')) st = await resp.json();
+    } catch (e) {}
+    if (st && st.done) { r = st; break; }
+  }
   window._swBusy = false;
   const tip = $(tid); if(tip) tip.remove();
-  if(!r.ok){
-    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL(r.error || 'fail') + '</div></div>');
-    swScroll(ids.th); return;
-  }
+  if (!r) { fail('Timeout — colony zyada busy thi, phir try karo 🙏'); return; }
+  if (!r.ok) { fail(r.error || r.err || 'swarm fail — thodi der baad try karo 🙏'); return; }
   swAtts = []; swAttsRender();   // success — attachments clear
   // ✅ EK HI BEST RESULT — pura process (scan/panels/merge) ANDAR, thread me sirf final
   const h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;white-space:pre-wrap;">' + escL(r.final || '...') + '</div></div>';
   th.insertAdjacentHTML('beforeend', h);
   swScroll(ids.th);
-  toast('Colony ne best result diya! 🏝️', true);
+  toast(String(r.final || '').includes('pakka nahi pata') ? 'Colony ne sach bataya 🙏' : 'Colony ne best result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
 

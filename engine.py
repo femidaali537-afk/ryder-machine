@@ -2118,11 +2118,25 @@ def swarm_sandbox(task, n=3, attachments=None):
                  'perspectives to produce', 'concise hindi', 'here are the',
                  'in this response', 'panel perspectives', 'generating three',
                  'style constraints', 'hinglish under', 'colony panel style',
-                 'i will now', 'let me ', 'following the instructions')
+                 'i will now', 'let me ', 'following the instructions',
+                 'applying abstract', 'output constraint', 'panel response',
+                 'multi-voice panel', 'abstract output', 'applying the')
 
     def _meta_bad(txt):
         low = str(txt)[:400].lower()
-        return any(mk in low for mk in _META_ALL)
+        if any(mk in low for mk in _META_ALL):
+            return True
+        # STRUCTURAL: ek hi chhota sentence + process-noun + koi digit nahi
+        # = process-describing meta answer (jaise "Applying abstract output
+        # constraints to a multi-voice panel response...") — markers se bahar
+        s = str(txt).strip()
+        if (len(s) < 170 and not any(c.isdigit() for c in s)
+                and (s.count('.') + s.count('?') + s.count('!') <= 1)
+                and any(pn in low for pn in ('panel', 'response', 'output',
+                                             'constraint', 'prompt', 'subtask',
+                                             'multi-voice', 'instruction'))):
+            return True
+        return False
 
     def _gib(txt):
         # collapse-gibberish = unexpected script blocks (Hebrew/Greek/Cyrillic/Arabic
@@ -2222,6 +2236,26 @@ def swarm_sandbox(task, n=3, attachments=None):
             final = ''
         if final and (_meta_bad(final) or _gib(final)):
             final = ''
+        if not final:
+            # u44: ONE strict retry — seedha jawab maango (meta-description = galat)
+            try:
+                _mx2 = ThreadPoolExecutor(max_workers=1)
+                try:
+                    final = str(_mx2.submit(call_llm, [
+                        {'role': 'user', 'content':
+                         'TASK: ' + str(task) + '\n\nPANEL ANSWERS:\n' + joined +
+                         '\n\nRULE: PEHLI LINE SE HI SEEDHA JAWAB (tips/points/steps) '
+                         'shuru karo. "Applying/structuring/creating a response", '
+                         '"output constraints" ya kisi bhi tarah ki process-description '
+                         'BILKUL mat likho (woh galat hai). Sirf panel ke points; bahar se '
+                         'koi fact nahi; verify na hua ho toh sach bol do.'}],
+                        max_tokens=520, lane='interactive').result(timeout=20) or '')[:1500]
+                finally:
+                    _mx2.shutdown(wait=False)
+            except Exception:
+                final = ''
+            if final and (_meta_bad(final) or _gib(final)):
+                final = ''
         if final:
             _tw2 = set()
             for pp in answered:

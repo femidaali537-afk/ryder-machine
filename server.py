@@ -11,6 +11,10 @@ import engine
 app = Flask(__name__)
 # 🚀 BACKGROUND BOOT — Flask turant khule (Render health check pass!), colony peeche load!
 import threading as _th
+
+_SW_LOCK = _th.Lock()
+_SW_JOB = {'active': False, 'id': None}
+_SW_JOBS = {}      # jid -> result (done:False → done:True)
 def _boot():
     try: engine.start()
     except Exception as _e: print('boot error:', _e)
@@ -1172,24 +1176,49 @@ async function runSwarm(which){
   const tid = 'sw-typing-' + which + '-' + Date.now();
   th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ colony 3000 agents kaam kar rahe hain… (30–90s — free providers vary)</div>');
   swScroll(ids.th);
-  const r = await j2('/api/swarm', {
+  const body = {
     task: t || 'File/attachments ke basis par best practical answer do',
     attachments: attsSent.map(function(a){
       return {name:a.name, size:a.size, type:a.type, text:a.text||'', isImage:!!a.isImage, isVideo:!!a.isVideo};
     })
-  });
+  };
+  // u43: INSTANT job + polling — long POST = mobile "Load failed" root cause
+  const fail = function(msg){
+    window._swBusy = false;
+    const tip0 = $(tid); if(tip0) tip0.remove();
+    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL(msg) + '</div></div>');
+    swScroll(ids.th);
+  };
+  let jid = null;
+  for (let att = 0; att < 2 && !jid; att++) {
+    const j = await j2('/api/swarm', body);          // j2 = POST helper (j1 EXISTS NAHI tha!)
+    if (j && j.busy) { fail(j.msg || 'Colony abhi kaam kar rahi hai — ruko!'); return; }
+    if (j && j.ok && j.job) { jid = j.job; break; }
+    if (att === 0) { await new Promise(x => setTimeout(x, 700)); }
+    else { fail((j && (j.error || j.err)) || 'Network issue — thodi der baad try karo 🙏'); return; }
+  }
+  if (!jid) { fail('Network issue — thodi der baad try karo 🙏'); return; }
+  let r = null;
+  for (let i = 0; i < 90; i++) {                 // poll 2s × 90 = max 3 min
+    await new Promise(x => setTimeout(x, 2000));
+    let st = null;
+    try {
+      const resp = await fetch('/api/swarm/status?job=' + encodeURIComponent(jid));
+      const ct = (resp.headers.get('content-type') || '');
+      if (resp.ok && ct.includes('json')) st = await resp.json();
+    } catch (e) {}
+    if (st && st.done) { r = st; break; }
+  }
   window._swBusy = false;
   const tip = $(tid); if(tip) tip.remove();
-  if(!r.ok){
-    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL(r.error || 'fail') + '</div></div>');
-    swScroll(ids.th); return;
-  }
+  if (!r) { fail('Timeout — colony zyada busy thi, phir try karo 🙏'); return; }
+  if (!r.ok) { fail(r.error || r.err || 'swarm fail — thodi der baad try karo 🙏'); return; }
   swAtts = []; swAttsRender();   // success — attachments clear
   // ✅ EK HI BEST RESULT — pura process (scan/panels/merge) ANDAR, thread me sirf final
   const h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;white-space:pre-wrap;">' + escL(r.final || '...') + '</div></div>';
   th.insertAdjacentHTML('beforeend', h);
   swScroll(ids.th);
-  toast('Colony ne best result diya! 🏝️', true);
+  toast(String(r.final || '').includes('pakka nahi pata') ? 'Colony ne sach bataya 🙏' : 'Colony ne best result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
 
@@ -1479,7 +1508,47 @@ def swarm_post():
                      'type': str(a.get('type') or '')[:60],
                      'text': str(a.get('text') or '')[:4000],
                      'isImage': bool(a.get('isImage')), 'isVideo': bool(a.get('isVideo'))})
-    return jsonify(r(task, attachments=atts))
+    # u43: INSTANT job + polling — long POST = mobile "Load failed" root cause
+    with _SW_LOCK:
+        if _SW_JOB['active']:
+            return jsonify({'ok': False, 'busy': True,
+                            'msg': 'Colony abhi kaam kar rahi hai — ruko!'}), 429
+        _SW_JOB['active'] = True
+        jid = 'sw%d' % int(time.time() * 1000)
+        _SW_JOB['id'] = jid
+        _SW_JOBS[jid] = {'done': False}
+
+    def _run():
+        try:
+            out = r(task, attachments=atts)
+            out['ok'] = True
+            out['done'] = True
+            _SW_JOBS[jid] = out
+        except Exception as e:
+            _SW_JOBS[jid] = {'done': True, 'ok': False, 'err': str(e)[:200], 'final': ''}
+        finally:
+            with _SW_LOCK:
+                _SW_JOB['active'] = False
+
+    _th.Thread(target=_run, daemon=True).start()
+    return jsonify({'ok': True, 'job': jid, 'poll_ms': 2000})
+
+
+@app.route('/api/swarm/status')
+def swarm_status():
+    jid = str(request.args.get('job') or '')[:40]
+    with _SW_LOCK:
+        j = _SW_JOBS.get(jid)
+        if not j:
+            return jsonify({'done': True, 'ok': False,
+                            'err': 'job nahi mila (server restart hua?) — dobara bhejo 🙏'})
+        out = dict(j)
+        if j.get('done') and len(_SW_JOBS) > 8:      # cleanup old done jobs
+            for k in list(_SW_JOBS):
+                if k != jid and _SW_JOBS[k].get('done'):
+                    _SW_JOBS.pop(k, None)
+                    break
+    return jsonify(out)
 
 
 @app.route('/api/chat')
