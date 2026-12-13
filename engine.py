@@ -4342,8 +4342,24 @@ def assistant_reply(text):
                 pass
         final = out
         break
-    if not final:
-        final = 'Abhi jawab nahi ban paya (providers busy) —2 min baad phir se bolo 🙏'
+    # u86b: transcript-leak sanitize (model ne dict/log dump kiya → ek SAFAI call)
+    if final and ("'role'" in final or '"role"' in final or 'TOOL_OUTPUT (' in final
+                  or final.strip().startswith('{')):
+        msgs.append({'role': 'user',
+                     'content': 'Ab SIRF final answer do — natural Hinglish me1-4 lines, '
+                                'koi JSON/log/dict/TOOL_OUTPUT nahi. Seedha jawab.'})
+        try:
+            clean = str(call_llm(msgs, max_tokens=450,
+                                 tries=['grex-dsv4', 'grex-auto', 'nim-minimax',
+                                        'ai-horde-qwen4', 'ai-horde-llama'],
+                                 lane='interactive') or '').strip()
+            if clean and "'role'" not in clean and '"role"' not in clean \
+                    and 'TOOL_OUTPUT (' not in clean and not clean.strip().startswith('{'):
+                final = clean
+        except Exception:
+            pass
+    if not final or "'role'" in final or final.strip().startswith('{'):
+        final = 'Technically abhi jawab saaf nahi ban paya — providers ne garbled output diya. '                '2 min baad phir se bolo, ya sawaal thoda simple rakho 🙏'
     final = _safe(final, 1500)
     try:
         say({'id': 'asst', 'name': '🤖 ASSISTANT', 'color': '#a78bfa'}, final, 'reply')
