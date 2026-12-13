@@ -1661,6 +1661,8 @@ def stats():
         'actionsTotal': len(w.get('agentActions') or []),
         'lastSnapshotBytes': w.get('lastSnapshotBytes', 0),
         'lastSave': w.get('lastSnapshotAt', ''),
+        'saveDebug': w.get('saveDebug', ''),   # u80e: snapshot pipeline stage (truth)
+        'saveErr': str((w.get('errLog') or [''])[-1])[:200],
     })
 
 
@@ -2242,8 +2244,10 @@ def _self_ping():
     if not base:
         return                      # local/sandbox = always-on anyway
     import requests as _rq
+    _first = True
     while True:
-        _t.sleep(600)
+        _t.sleep(60 if _first else 600)   # u80e: pehla ping60s (15min sleep window se PEHLE)
+        _first = False
         try:
             _rq.get(base + '/health', timeout=25)
         except Exception:
