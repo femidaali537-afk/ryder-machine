@@ -3527,44 +3527,51 @@ def _god_swarm_reply(msg):
 
 
 def _god_casual_reply(msg):
-    """u83: CASUAL/greeting = TURANT conversational reply — relevant, NO panels, NO internals."""
+    """u83c: CASUAL = instant RELEVANT reply. Known patterns = CLEAN TEMPLATE (LLM-garbage
+    bachav — pollinations neibish laa tha). Baaki = LLM -> strict sanity -> template. Internals NAHI."""
     try:
         a = _best_agent_for(msg)
         if not a:
             return
         nm = str(a.get('name') or 'main')
         ml = str(msg).lower().strip()
+        # STEP-1: known patterns = INSTANT clean template (no LLM, zero garbage risk)
+        if re.search(r'\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
+            say(a, "Hello GOD \U0001f64f! %s hazir hai \u2014 boliye, kya kaam hai?" % nm, 'reply')
+            return
+        if re.search(r"(god|i am|i'm|mai god|main god)", ml):
+            say(a, "Haan GOD \U0001f64f \u2014 bilkul jaanta hoon, aap colony ke owner ho! %s aapki sun raha hai." % nm, 'reply')
+            return
+        if re.search(r'\b(th[i]k|okay|ok|fine|sahi)\b', ml):
+            say(a, "Shukriya GOD \U0001f64f! %s ready hai \u2014 aage bolo." % nm, 'reply')
+            return
+        if re.search(r'\b(bye|alvida)\b', ml):
+            say(a, "Bye GOD \U0001f64f! Jab bhi zarurat ho, %s yahan hai." % nm, 'reply')
+            return
+        if re.search(r'(kaise ho|kya haal|kaisa hai)', ml):
+            say(a, "Main bilkul theek hoon GOD \U0001f604! Colony chal rahi hai \u2014 aap batao, kya scene hai?", 'reply')
+            return
+        # STEP-2: genuine casual = LLM -> strict sanity -> template fallback
         ans = ''
         try:
             ans = str(call_llm(
                 "Tum colony ka agent '" + nm + "' ho. USER ne casually baat ki: '" + str(msg)[:200] + "'. "
-                "Natural Hinglish me1-2 lines ka conversational jawab do — relevant, warm, "
-                "bina filler, bina internal reason/technical words. Greeting ho toh greet wapas "
-                "karo. 'mai god hu' jaisa ho toh bolo: haan GOD, aap colony ke owner ho, "
-                "batao kya kaam hai.",
+                "Natural simple Hinglish me1-2 lines ka conversational jawab \u2014 relevant, warm, "
+                "bina filler, bina technical/internal words. Ajeeb/robotic shaili NAHI \u2014 rozmarra Hinglish bolo.",
                 160, tries=['pollinations-fast', 'ai-horde-qwen4'], lane='interactive')) or ''
         except Exception:
             ans = ''
         _a = str(ans).strip()
-        # u83: standalone sanity (nested _meta_bad/_gib yahan visible NAHI the → NameError tha!)
-        if (not _a or len(_a) < 2 or not re.search(r'[aeiouAEIOU\u0900-\u097F]', _a)
-                or _a.lower().startswith(('warning:', 'error:', '__'))):
-            ans = ''
-        if not ans:
-            # template fallback — greeting/intro AWARE (relevant), kabhi internals NAHI
-            if re.search(r'\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
-                ans = "Hello GOD 🙏! %s hazir hai — boliye, kya kaam hai?" % nm
-            elif re.search(r"(god|i am|i'm|mai god|main god)", ml):
-                ans = "Haan GOD 🙏 — bilkul jaanta hoon, aap colony ke owner ho! %s aapki sun raha hai." % nm
-            elif re.search(r'(th[i]k|okay|ok|fine|sahi)', ml):
-                ans = "Shukriya GOD 🙏! %s ready hai — aage bolo." % nm
-            elif re.search(r'(bye|alvida)', ml):
-                ans = "Bye GOD 🙏! Jab bhi zarurat ho, %s yahan hai." % nm
-            elif re.search(r'(kaise ho|kya haal|kaisa hai)', ml):
-                ans = "Main bilkul theek hoon GOD 😄! Colony chal rahi hai — aap batao, kya scene hai?"
-            else:
-                ans = "%s yahan hai GOD 🙏 — boliye, kya baat karni hai?" % nm
-        say(a, ans, 'reply')
+        _bad = (not _a or len(_a) < 15 or len(_a) > 600
+                or _a.lower().startswith(('warning:', 'error:', '__', 'the subtask', 'thinking process'))
+                or not re.search(r'[aeiouAEIOU\u0900-\u097F]', _a)
+                or any((0x0590 <= ord(ch) <= 0x05FF) or (0x0370 <= ord(ch) <= 0x03FF)
+                       or (0x0400 <= ord(ch) <= 0x04FF) or (0x0600 <= ord(ch) <= 0x06FF)
+                       for ch in _a))
+        if not _bad:
+            say(a, _a, 'reply')
+        else:
+            say(a, "%s yahan hai GOD \U0001f64f \u2014 boliye, kya baat karni hai?" % nm, 'reply')
     except Exception as e:
         log_error('god_casual', e)
 
