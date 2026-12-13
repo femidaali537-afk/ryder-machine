@@ -498,8 +498,7 @@ PROVIDERS = [
     ('kimi-k3-direct', 'https://api.moonshot.ai/v1/chat/completions', 'kimi-k3', 7, None, 'MOONSHOT_KEY'),
     # u78b: FREE Kimi via NVIDIA NIM (no card,40 RPM free) — kimi-k3.1-pro live on integrate.api.nvidia.com ✓
     ('nvidia-kimi-k31', 'https://integrate.api.nvidia.com/v1/chat/completions', 'moonshotai/kimi-k3.1-pro', 7, None, 'NVIDIA_KEY'),
-    # u85: ASSISTANT ka STRONG brain — GitHub Models gpt-4o-mini (GH_MODELS_TOKEN auto-activate)
-    ('gh-gpt4omini', 'https://models.github.ai/v1/chat/completions', 'openai/gpt-4o-mini', 10, None, 'GH_MODELS_TOKEN'),
+    # u85: GH Models = RETIRED2026-07-30 (row hata di) — strong brain = GEMINI_KEY/GROQ_KEY (free, no card)
 ]
 _llm_rr = [0]
 _llm_last = {}
@@ -4308,9 +4307,16 @@ def assistant_reply(text):
     final = ''
     steps = 0
     for _st in range(5):
-        out = str(call_llm(msgs, max_tokens=700,
-                           tries=['gh-gpt4omini', 'kilo-lightning', 'ai-horde-llama', 'ai-horde-qwen4'],
-                           lane='interactive') or '').strip()
+        out = ''
+        for _round in range(2):   # u85b: congestion retry (2 rounds × full lane list)
+            out = str(call_llm(msgs, max_tokens=700,
+                               tries=['gemini-flash', 'groq-oss120', 'ai-horde-qwen4',
+                                      'ai-horde-qwen38', 'ai-horde-llama', 'ai-horde-apertus',
+                                      'kilo-lightning', 'kilo-auto', 'ai-horde-gemma4'],
+                               lane='interactive') or '').strip()
+            if out:
+                break
+            time.sleep(4)
         if not out:
             break
         jm = re.search(r'\{\s*"tool"\s*:\s*"[^"]+"\s*,\s*"arg"\s*:\s*"[\s\S]*?"\s*\}', out)
