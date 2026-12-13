@@ -3333,7 +3333,10 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                         {'role': 'user', 'content':
                          f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}' + _skbm +
                          ('\n\nVARIATION: thoda alag angle se par SAME facts.' if _i else '')}],
-                        max_tokens=560, lane='interactive').result(timeout=15) or '')[:1400]
+                        max_tokens=560, lane='interactive',
+                        tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
+                               'grex-maverick', 'grex-nemo550', 'grex-auto',
+                               'nim-minimax']).result(timeout=20) or '')[:1400]
                 finally:
                     _mm.shutdown(wait=False)
             except Exception:
@@ -3375,7 +3378,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                          'BILKUL mat likho (woh galat hai). Sirf panel ke points; bahar se '
                          'koi fact nahi; verify na hua ho toh sach bol do. '
                          '"Panel A:/B:" labels bhi BANNED — seedha jawab, koi structure nahi.'}],
-                        max_tokens=520, lane='interactive').result(timeout=14) or '')[:1400]
+                        max_tokens=520, lane='interactive',
+                        tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
+                               'grex-auto', 'nim-minimax']).result(timeout=18) or '')[:1400]
                 finally:
                     _mx2.shutdown(wait=False)
             except Exception:
@@ -3391,6 +3396,38 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
             if _tw2 and _hit < max(2, int(len(_tw2) * 0.25)):
                 final = ''
     if not final:
+        # u88: RAW multi-agent list BANNED — pehle EK strong consolidation call, warna label-free join
+        try:
+            _j2 = '\n\n'.join(str(pp.get('answer') or '') for pp in (answered or parts))
+            _cons = str(call_llm(
+                [{'role': 'system', 'content':
+                  'Tum ek MATURE senior assistant ho. Diye gaye panel notes ko MILKE ek hi '
+                  'saaf Hinglish answer banao — ek hi voice, koi label/naam/section nahi, '
+                  'seedha jawab,4-8 lines. Notes me jo sach hai wahi rakho.'},
+                 {'role': 'user', 'content': 'TASK: ' + str(task) + '\n\nNOTES:\n' + _j2[:3000]}],
+                max_tokens=560, lane='interactive',
+                tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-auto']).result(timeout=20)
+                if False else call_llm(
+                    [{'role': 'system', 'content':
+                      'Tum ek MATURE senior assistant ho. Diye gaye panel notes ko MILKE ek hi '
+                      'saaf Hinglish answer banao — ek hi voice, koi label/naam/section nahi, '
+                      'seedha jawab,4-8 lines. Notes me jo sach hai wahi rakho.'},
+                     {'role': 'user', 'content': 'TASK: ' + str(task) + '\n\nNOTES:\n' + _j2[:3000]}],
+                    max_tokens=560, lane='interactive',
+                    tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-auto']) or '').strip()[:1400]
+            if _cons and not _meta_bad(_cons) and not _gib(_cons) and "'role'" not in _cons:
+                final = _cons
+        except Exception:
+            final = ''
+    if not final:
+        # last resort: LABEL-FREE single paragraph (kabhi "Agent:" list nahi)
+        _clean = re.sub(r'^\s*(?:[\u25aa\ufe0f]|W\d+[:\s]|\[[^\]]+\])\s*', '',
+                        '\n\n'.join(str(pp.get('answer') or '') for pp in (answered or parts)),
+                        flags=re.M)
+        final = (_clean[:1200].strip() or
+                 'Colony ne notes banaye par abhi consolidate nahi kar payi — thodi der baad '
+                 'phir se bolo 🙏')
+    if False:
         final = '\n\n'.join(f"\u25aa\ufe0f {pp['agent']}: {pp['answer']}"
                              for pp in (answered or parts)) or \
                 'Colony abhi jawab nahi payi — sach: pakka nahi pata abhi 🙏'
