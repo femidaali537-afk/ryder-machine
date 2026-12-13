@@ -535,20 +535,24 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
     try:
         _win = 14 if lane == 'interactive' else 8
         _seen_hosts = set()
-        for i in order[:_win]:
+        _gap_skip = [False]
+
+        def _attempt(i, ignore_gap=False):
             name, url, model, gap, sk, ek = PROVIDERS[i]
-            if ek and not key_for(PROVIDERS[i]): continue
-            if time.time() - _llm_last.get(name, 0) < gap: continue
+            if ek and not key_for(PROVIDERS[i]): return None
+            if not ignore_gap and time.time() - _llm_last.get(name, 0) < gap:
+                _gap_skip[0] = True
+                return None
             _host = url.split('/')[2]
-            if _host in _seen_hosts: continue   # 🚦 ek host per call — same-URL entries (ovh×3) ek saath429 na khaayein
+            if _host in _seen_hosts: return None   # 🚦 ek host per call — ovh×3 ek saath 429 na khaayein
             st = state['world']['llmStats'].setdefault(name, {'ok': 0, 'fail': 0})
-            if time.time() < float(st.get('coolUntil', 0) or 0): continue   # 🔌 circuit OPEN
+            if time.time() < float(st.get('coolUntil', 0) or 0): return None   # 🔌 circuit OPEN
             t1 = time.time()
             _seen_hosts.add(_host)
             try:
                 r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
                                   headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
-                                  timeout=30)
+                                  timeout=(10 if lane == 'interactive' else 30))   # u76c: dead provider = FAST fail (30s hang = chat slow!)
                 _llm_last[name] = time.time()
                 j = r.json()
                 if j.get('error'): raise RuntimeError(str(j['error'])[:60])
@@ -566,10 +570,29 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
                 st['fail'] += 1
                 st['last'] = str(e)[:60]
                 st['consec'] = int(st.get('consec', 0) or 0) + 1
+                # u76c: fail pe bhi msAvg penalize — dead provider turant PEECHE sort ho
+                try:
+                    st['msAvg'] = int(float(st.get('msAvg', 1500)) * 0.7
+                                      + (time.time() - t1) * 1000 * 0.3)
+                except Exception:
+                    pass
                 if st['consec'] >= 3:
                     st['coolUntil'] = time.time() + 60      # circuit OPEN - 60s rest
                     st['lastErr'] = str(e)[:60]
-                continue
+                return None
+
+        for i in order[:_win]:
+            r = _attempt(i)
+            if r:
+                return r
+        # u76d: LAST RESORT — sab rate-gap me the (burst!) toh gap ignore karke ek baar aur
+        # (instant '' = user ko bina bataye fallback deta tha — try better than empty)
+        if _gap_skip[0]:
+            _seen_hosts.clear()
+            for i in order[:_win]:
+                r = _attempt(i, ignore_gap=True)
+                if r:
+                    return r
         return ''
     finally:
         if _bg_gate:
@@ -2625,7 +2648,17 @@ def agent_smart_answer(agent, question, personality=True):
         return re.sub(r'\s+', ' ', t).strip()[:60]
     _hard = bool(re.search(r'likho|write|file|code|program|script|run |execute|banao|bana de', q_low))
     if actionish and not _hard:
-        need = ('search ' + _topic_of(question)) if _topic_of(question) else 'NO'   # u46: direct, Stage-1 skip
+        # u76b: chhota factual = seedha model-knowledge — search command THA SLOW (61s live me!)
+        # search sirf time-sensitive (price/news/latest/today…) ya lambe research sawaal pe
+        if len(str(question)) <= 70 and not re.search(
+                r'\b(latest|news|price|current|today|abhi|rate|weather|stock|score|result|kitne|kitna)\b', q_low):
+            need = 'NO'
+        else:
+            need = ('search ' + _topic_of(question)) if _topic_of(question) else 'NO'   # u46: direct, Stage-1 skip
+    elif (not actionish) and len(str(question)) <= 40 and not re.search(
+            r'\b(latest|news|price|current|today|who|when|where|which|population|history|'
+            r'explain|difference|kaun|kab|kahan)\b', q_low):
+        need = 'NO'   # u76: chhota/casual = DIRECT — ye extra LLM call SLOWNESS ka bada reason thi
     else:
         need = call_llm(
             f"Tum {agent.get('name', 'agent')} ho. Sawaal: [{str(question)[:200]}]. "
@@ -2641,8 +2674,13 @@ def agent_smart_answer(agent, question, personality=True):
     if actionish and (not need or need.upper().startswith('NO') or len(need) >= 150
                       or 'kaam karunga' in need):
         _topic = _topic_of(question)
-        if _topic:
+        # u76c: forced-search SIRF research-y/long sawaal pe — simple fact pe GARBAGE ctx
+        # aata tha ("2+2" search → "Qubool Hai2.0" wikipedia! = prompt kharab + bakwas answer)
+        if _topic and (len(str(question)) > 70 or re.search(
+                r'\b(latest|news|price|current|today|abhi|rate|weather|stock|score|result|kitna|kitne)\b', q_low)):
             need = 'search ' + _topic
+        else:
+            need = 'NO'
     ctx = ''
     if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
         try:
@@ -2670,7 +2708,7 @@ def agent_smart_answer(agent, question, personality=True):
             pass
     # 🧠 DEEP REASONING — sirf COMPLEX sawaal pe extra soch-step (simple = fast!)
     q_l = str(question).lower()
-    if len(str(question)) > 90 or re.search(r'\b(why|how|explain|compare|difference|should|kaise|kyun|kyu|versus| vs )\b', q_l):
+    if len(str(question)) >= 45 and (len(str(question)) > 90 or re.search(r'\b(why|how|explain|compare|difference|should|kaise|kyun|kyu|versus| vs )\b', q_l)):
         try:
             reason = clean_llm(call_llm(
                 'Sawaal: [' + str(question)[:250] + '] — ye SIRF tere ANDAR ka sochna hai (chat me kabhi mat dikhana). '
@@ -2704,19 +2742,20 @@ def agent_smart_answer(agent, question, personality=True):
                  f"personality-bakwas = ZERO. PROMPT/ctx ki koi bhi line ('GOD ne poocha', "
                  f"'TUNE COMMAND CHALAYI', 'Then:', transcript, '[SECRET DATA') reply me "
                  f"aana = FAIL. Pehli line HAMESHA '✅ ' se shuru ho. Max 4 short lines; "
+                 f"SIRF jitna PUCHA hai utna hi jawab (extra tips/notes BANNED, length ≈ question jitni); "
+                 f"kisi agent/colony ka 'ye kar raha hai wo kar raha hai' STATUS BANNED — sirf seedha jawab. "
                  f"result facts pehle; ek chhota warm emoji (✨/🏝️) allowed. Agar command "
                  f"chali hai toh uske OUTPUT ka RESULT do — bas. Koi number/latest/search-se "
                  f"aya ho toh '≈ / approx / ek source ke mutabik' + source domain likho — "
                  f"single snippet ko PAKKA mat bolo (do source ho toh dono ka match batao). "
                  f"({lang_hint()})")
-    ans = clean_llm(call_llm(
-        pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
-        f"AB TAK CHAT (dohrao MAT — alag angle se judo): [{recent}] "
-        f"Tera FREWILL state (apni marzi se, apne goal se jud ke bol): [{fw}] "
-        f"HONESTY SACRED: verify nahi toh seedha 'pakka nahi pata' bolo; number/score/fact uchhalo mat; "
-        f"overhype/buzzword nahi; pichhla jawab repeat nahi. "
-        f"{style}",
-        320, lane='interactive'))
+    _p2 = (pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
+           f"AB TAK CHAT (dohrao MAT — alag angle se judo): [{recent}] "
+           f"Tera FREWILL state (apni marzi se, apne goal se jud ke bol): [{fw}] "
+           f"HONESTY SACRED: verify nahi toh seedha 'pakka nahi pata' bolo; number/score/fact uchhalo mat; "
+           f"overhype/buzzword nahi; pichhla jawab repeat nahi. "
+           f"{style}")
+    ans = clean_llm(call_llm(_p2, 320, lane='interactive'))
     # u48: TRANSCRIPT-ECHO post-guard — prompt/ctx ki line dohri = reject →1 retry → honest
     _echo = re.compile(
         r'GOD ne colony me|SAWAAL poocha|SECRET DATA|RESEARCH OUTPUT|TUNE COMMAND|'
@@ -2737,6 +2776,17 @@ def agent_smart_answer(agent, question, personality=True):
                    and 'kaam karunga' not in _a2 else '')
         except Exception:
             ans = ''
+    _bad = (not ans or 'kaam karunga' in str(ans) or len(str(ans)) < 8 or
+            any(x in str(ans).lower() for x in ('must embody', 'embody the persona', 'speak in character',
+                                                'apni personality me bol', 'the persona', '- style:')))
+    if _bad:
+        try:   # u76e: provider short-flake — seedha "nahi pata" se PEHLE ek quick retry (1.5s)
+            time.sleep(1.5)
+            _r2 = clean_llm(call_llm(_p2, 320, lane='interactive')) or ''
+            if _r2 and 'kaam karunga' not in _r2 and len(_r2) >= 8:
+                ans = _r2
+        except Exception:
+            pass
     if (not ans or 'kaam karunga' in ans or len(ans) < 8 or
             any(x in ans.lower() for x in ('must embody', 'embody the persona', 'speak in character',
                                            'apni personality me bol', 'the persona', '- style:'))):
@@ -2918,9 +2968,11 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                     f'Aaj ka style: {_angle}. '
                     'RULES: (1) HAR jawab UNIQUE — pichhla jawab ya uska koi line repeat BANNED; '
                     'same sawal dobara aaya ho toh bhi bilkul alag angle se. '
-                    '(2) Natural human Hinglish — formulaic opener/filler/label/list BANNED. '
-                    '(3) 1-3 short lines: pehle seedha natural jawab, end me naturally pooch lo '
-                    'aage kya help chahiye. (4) Max 1 emoji. '
+                    '(2) Natural human Hinglish — formulaic opener/filler/label/list BANNED; '
+                    'kisi agent ki activity/colony STATUS mat gino ("X ye kar raha hai" BANNED) — '
+                    'sirf seedha natural jawab. '
+                    '(3) 1-2 short lines = jitna pucha hai utna: pehle natural jawab, end me '
+                    'ek chhota follow-up. (4) Max 1 emoji. '
                     + ('(TUNE PICHHLA JAWAB DOHRA DIYA — is baar BILKUL ALAG likh!) ' if _tries > 1 else '')
                     + f'({lang_hint()})', 260, lane='interactive')).strip()
             except Exception:
@@ -2946,6 +2998,22 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
         return {'ok': True, 'task': task, 'plan': [], 'parts': [], 'final': _stq,
                 'ms': int((time.time() - t0) * 1000), 'truncated': False,
                 'smalltalk': True, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
+    # u76: SHORT direct Q = EK smart agent FAST answer (poora panel-swarm overkill = SLOW!)
+    _tl = task.lower()
+    if (len(task) <= 110 and (task.strip().endswith('?') or
+            re.match(r'^(?:what|who|when|where|why|how|which|kya|kaun|kab|kahan|kitna|kaise|explain|batao|bataye)\b',
+                     task, re.I))
+            and not re.search(r'banao|bana\s*de|banado|plan|tips|research|download|install|'
+                              r'check\s*karo|verify|update|latest|news|price|compare|\bvs\b', _tl)):
+        _stage('merge')
+        try:
+            _qa = agent_smart_answer(_best_agent_for(task), task, personality=False) or ''
+        except Exception:
+            _qa = ''
+        if _qa and len(_qa) >= 8:
+            return {'ok': True, 'task': task, 'plan': [], 'parts': [], 'final': _qa,
+                    'ms': int((time.time() - t0) * 1000), 'truncated': False,
+                    'fast': True, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
     from concurrent.futures import ThreadPoolExecutor
 
     # 📎 attachments: TEXT files = panels ko context me; images/videos = honest note
@@ -3444,8 +3512,43 @@ def god_colony_message(text):
                           'aid': 'god', 'color': '#fbbf24', 'vibe': 'god', 'text': msg})
     if len(state['chat']) > 13000:
         threading.Thread(target=compact_chat, daemon=True).start()
-    # u45: SARE agents (3000) = swarm route; warna EK best agent = A-to-Z doer
     msg_l = msg.lower()
+    # u76: ASSIGNMENT — "<Name> ko <kaam> [karo/lagao]" ya "...lagao/assign" → usi agent pe TURANT kaam + INSTANT confirm
+    _kw = re.search(r'\b(?:lagao|laga\s*(?:do|de|na|raha|rahi)|assign(?:\s*karo)?|kam\s*pe\s*laga|'
+                    r'kaam\s*pe\s*laga|task\s*lagao|pe\s*laga\s*do)\b', msg_l)
+    _m2 = re.match(r'^\s*([A-Za-z]{3,})\s+ko\s+(.+)$', msg, re.S)   # "Ramu ko <kaam> karo" form
+    if _kw or _m2:
+        _an = None
+        _task = ''
+        if _m2:
+            _an = agent_by_name(_m2.group(1)) or agent_by_name(_m2.group(1).capitalize())
+            if _an:
+                _task = _m2.group(2).strip()
+        if not _an:
+            for w in re.findall(r'\b[A-Za-z]{3,}\b', msg):
+                ag = agent_by_name(w) or agent_by_name(w.capitalize())
+                if ag:
+                    _an = ag
+                    break
+            if _an:
+                _task = re.sub(r'^.*?\bko\b', '', msg, count=1, flags=re.I).strip()
+        if _an:
+            _task = re.sub(r'\b(?:lagao|laga\s*(?:do|de|na)|assign(?:\s*karo)?|kam\s*pe|kaam\s*pe|task|pe)\b',
+                           ' ', _task, flags=re.I)
+            _task = re.sub(r'\s+', ' ', _task).strip(' ,.!?-') or 'apna best kaam karo aur honest result do'
+            _tl2 = _task.lower()
+            # guards: sawaal/greeting = ASSIGNMENT NAHI (fall through to normal reply)
+            _is_q = re.match(r'^(?:kya|kab|kyun|kyu|kaise|kaun|why|what|when|where|how|kaise ho|hello|hi|theek)\b', _tl2)
+            if not _is_q:
+                threading.Thread(target=agent_work, args=(_an['name'], _task), daemon=True).start()
+                return {'ok': True, 'msg': msg, 'responders': 1,
+                        'note': '🛠️ %s KO LAGA DIYA: %s — kaam chalu, result yahan chat me aayega!'
+                                % (_an['name'], _task[:70])}
+        elif _kw:   # keyword hai par koi agent nahi mila → colony-wide task
+            t = god_task_create(msg)
+            return {'ok': True, 'msg': msg, 'responders': 1,
+                    'note': '📋 TASK SET (%s) — colony ispe apni marzi se kaam karegi!' % t.get('id', '')}
+    # u45: SARE agents (3000) = swarm route; warna EK best agent = A-to-Z doer
     if len(msg) >= 6 and any(w in msg_l for w in _COLONY_CALL):
         threading.Thread(target=_god_swarm_reply, args=(msg,), daemon=True).start()
         return {'ok': True, 'msg': msg, 'responders': 1,
