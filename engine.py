@@ -1649,18 +1649,26 @@ def _extract_code(txt):
     return None
 
 
-def _llm_eval(prompt, tokens):
+def _llm_eval(prompt, tokens, need_code=False):
     """u72: eval ke liye LLM call + empty-retry (empty = sare provider fail → pehle no_code tha).
-    u72b: dono try bhi empty → circuit-breaker cooldown (60s) ka rest, phir final try."""
+    u72b: dono try bhi empty → circuit-breaker cooldown (60s) ka rest, phir final try.
+    u72c: need_code → narration/reasoning-type jawab REJECT (code-marker mandatory) + retry."""
+    def _valid(r):
+        if not str(r).strip():
+            return False
+        if need_code and not re.search(r'```|def |import |print\(|=\s|\(\s*\)', str(r)):
+            return False   # "Analyzing..." jaisi meta-narration = code NAHI
+        return True
     for _ in range(2):
         r = str(call_llm(prompt, tokens, lane='interactive')) or ''
-        if r.strip():
+        if _valid(r):
             return r
     try:
         time.sleep(62)
     except Exception:
         pass
-    return str(call_llm(prompt, tokens, lane='interactive')) or ''
+    r = str(call_llm(prompt, tokens, lane='interactive')) or ''
+    return r if _valid(r) else ''
 
 
 def run_verify_code(code, timeout=8):
@@ -2119,8 +2127,9 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
                 'Tum COMPETITIVE PROGRAMMER ho. PROBLEM:\n' + str(it.get('question', ''))[:1500] +
                 '\n\nEk COMPLETE Python program likho jo stdin se input padhta hai aur output '
                 'karta hai. BINA kisi explanation/prose ke — SIRF poora program, ` ```python ` '
-                'se shuru karke ` ``` ` par band. (language hint nahi — code universal hai)',
-                900)
+                'se shuru karke ` ``` ` par band. Program HAR test-case ke baad EXIT kare — '
+                'infinite loop me mat jao. (language hint nahi — code universal hai)',
+                900, need_code=True)
             prog = _extract_code(raw)
             if not prog:
                 attempts.append(False)
@@ -2182,7 +2191,7 @@ def arc_synthesize(task, max_tries=4):
                   ('\nPEHLI TRY FAIL HUI — feedback: ' + fb[:400] if fb else '') +
                   '\nBINA explanation ke: SIRF ` ```python ` block jisme `def transform(grid):` ho — '
                   'poora function likhkar band karo. (language hint nahi)')
-        raw = _llm_eval(prompt, 800)
+        raw = _llm_eval(prompt, 1200, need_code=True)
         if not str(raw).strip():
             fb = 'LLM EMPTY response (sare provider fail)'
             continue
