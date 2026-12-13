@@ -96,6 +96,18 @@ def _resp_polish(r):
     r.headers.setdefault('X-Powered-By', 'python-venv')  # NOTE: headers latin-1 only — NO emoji!
     return r
 
+def _mem_mb():
+    """u80g: current RSS + peak (512MB free-tier OOM suspect)."""
+    try:
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+        with open('/proc/self/statm') as f:
+            cur = int(f.read().split()[1]) * 4096 / 1048576.0
+        return {'rss_mb': round(cur, 1), 'peak_mb': round(peak, 1)}
+    except Exception:
+        return {'rss_mb': -1, 'peak_mb': -1}
+
+
 @app.route('/api/bw')
 def api_bw():
     """u80: egress usage this month — Render5GB limit ke against me."""
@@ -1663,6 +1675,7 @@ def stats():
         'lastSave': w.get('lastSnapshotAt', ''),
         'saveDebug': w.get('saveDebug', ''),   # u80e: snapshot pipeline stage (truth)
         'saveErr': str((w.get('errLog') or [''])[-1])[:200],
+        **_mem_mb(),   # u80g: RSS/peak watch (crash-loop killer detection)
     })
 
 
