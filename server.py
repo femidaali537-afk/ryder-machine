@@ -2233,6 +2233,24 @@ def learn():
 def not_found(e):
     return jsonify({'ok': False, 'error': 'Not found', 'path': request.path, 'hint': 'GET /api/stats, /api/bank, /api/course, /api/pipelines, /api/x402-info'}), 404
 
+# u80d: SELF-PING — Render free =15min sleep; GitHub schedule crons Dec13 ko STALL hue
+# (04:51Z ke baad zero runs) → app khud apne PUBLIC URL pe /health ping har10min
+# = LB inbound traffic = NEVER SLEEPS (Actions par dependency khatam).
+def _self_ping():
+    import time as _t
+    base = (os.environ.get('RENDER_EXTERNAL_URL') or '').rstrip('/')
+    if not base:
+        return                      # local/sandbox = always-on anyway
+    import requests as _rq
+    while True:
+        _t.sleep(600)
+        try:
+            _rq.get(base + '/health', timeout=25)
+        except Exception:
+            pass
+
+_th.Thread(target=_self_ping, daemon=True).start()
+
 if __name__ == '__main__':
     print('🐍 PYTHON SERVER on port', PORT)
     app.run(host='0.0.0.0', port=PORT, threaded=True)
