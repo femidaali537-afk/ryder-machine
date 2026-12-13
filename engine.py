@@ -498,6 +498,8 @@ PROVIDERS = [
     ('kimi-k3-direct', 'https://api.moonshot.ai/v1/chat/completions', 'kimi-k3', 7, None, 'MOONSHOT_KEY'),
     # u78b: FREE Kimi via NVIDIA NIM (no card,40 RPM free) — kimi-k3.1-pro live on integrate.api.nvidia.com ✓
     ('nvidia-kimi-k31', 'https://integrate.api.nvidia.com/v1/chat/completions', 'moonshotai/kimi-k3.1-pro', 7, None, 'NVIDIA_KEY'),
+    # u85: ASSISTANT ka STRONG brain — GitHub Models gpt-4o-mini (GH_MODELS_TOKEN auto-activate)
+    ('gh-gpt4omini', 'https://models.github.ai/v1/chat/completions', 'openai/gpt-4o-mini', 10, None, 'GH_MODELS_TOKEN'),
 ]
 _llm_rr = [0]
 _llm_last = {}
@@ -4233,3 +4235,106 @@ def start():
         state['chat'] = state['chat'][-5000:]
     print('🐍 COLONY ENGINE (PYTHON!) started —', res, '| schema v', SCHEMA_VERSION)
     return res
+
+
+# ══════════════ 🤖 ASSISTANT MODE (u85) — personal AI assistant (meri tarah) ══════════════
+def _safe_exec(cmd):
+    """u85: sanitized exec — NO secrets in env, rlimits, timeout, asst-cwd."""
+    import subprocess as _sp
+    import resource as _rs
+
+    def _limits():
+        try:
+            _rs.setrlimit(_rs.RLIMIT_CPU, (8, 8))
+            _rs.setrlimit(_rs.RLIMIT_AS, (320 * 1024 * 1024, 320 * 1024 * 1024))
+        except Exception:
+            pass
+    try:
+        p = _sp.run(cmd, capture_output=True, text=True, timeout=14,
+                    cwd='/home/user/asst',
+                    env={'PATH': '/usr/local/bin:/usr/bin:/bin:/usr/local/sbin',
+                         'HOME': '/home/user/asst', 'LANG': 'C.UTF-8'},
+                    preexec_fn=_limits)
+        out = (p.stdout or '')
+        if p.stderr:
+            out += ('\n[stderr] ' + str(p.stderr))[:800]
+        return (out or '(khali output)').strip()[:3500]
+    except _sp.TimeoutExpired:
+        return 'TIMEOUT (14s limit)'
+    except Exception as e:
+        return 'EXEC_ERROR: ' + str(e)[:200]
+
+
+def _asst_tool(tool, arg):
+    try:
+        if tool == 'bash':
+            return _safe_exec(['bash', '-c', str(arg)[:900]])
+        if tool == 'python':
+            return _safe_exec(['python3', '-c', str(arg)[:4000]])
+        if tool == 'web':
+            r = requests.get(str(arg)[:500], timeout=10,
+                             headers={'User-Agent': 'Mozilla/5.0 (assistant)'})
+            txt = re.sub(r'<script[\s\S]*?</script>|<style[\s\S]*?</style>', ' ', r.text or '')
+            txt = re.sub(r'<[^>]+>', ' ', txt)
+            txt = re.sub(r'\s+', ' ', txt).strip()
+            return ('HTTP ' + str(r.status_code) + ': ' + txt[:3000])
+        return 'UNKNOWN TOOL: ' + str(tool) + ' (use bash|python|web)'
+    except Exception as e:
+        return 'TOOL_ERROR: ' + str(e)[:200]
+
+
+def assistant_reply(text):
+    """u85: PERSONAL AI ASSISTANT — mature Hinglish, SOCHO→TOOL(bash/python/web)→JAWAB.
+    Single coherent voice (colony chatter NAHI). Strong brain = gh-gpt4omini + free fallbacks."""
+    msg = _safe(str(text or ''), 2000).strip()
+    if not msg:
+        return {'ok': False, 'err': 'text chahiye'}
+    try:
+        os.makedirs('/home/user/asst', exist_ok=True)
+    except Exception:
+        pass
+    _SYS = (
+        "TUM ek powerful PERSONAL AI ASSISTANT ho (name: ASSISTANT). User ke SARE kaam karta hai: "
+        "sawaal, coding, calculation, files, research, scripts — mature, logical, Hinglish me baat. "
+        "Har turn EK hi cheez karo:\n"
+        "A) Agar TOOL chahiye toh reply me SIRF ek JSON line do: {\"tool\":\"bash|python|web\",\"arg\":\"...\"} "
+        "(bash/python = code chalao; web = url fetch). Arg complete ho.\n"
+        "B) Jab final dena ho (ya tool ke baad) toh natural Hinglish answer do (JSON nahi) — seedha, "
+        "logic saaf, bina drama, bina filler. Tool output aapko TOOL_OUTPUT se milega. "
+        "Zarurat ho toh2-4 tool steps lo. KABHI bina tool ke guess mat karo (numbers/facts ke liye "
+        "chala hi do). User ka EXACT kaam karo — jaisa bola waisa."
+    )
+    msgs = [{'role': 'system', 'content': _SYS}, {'role': 'user', 'content': msg}]
+    final = ''
+    steps = 0
+    for _st in range(5):
+        out = str(call_llm(msgs, max_tokens=700,
+                           tries=['gh-gpt4omini', 'kilo-lightning', 'ai-horde-llama', 'ai-horde-qwen4'],
+                           lane='interactive') or '').strip()
+        if not out:
+            break
+        jm = re.search(r'\{\s*"tool"\s*:\s*"[^"]+"\s*,\s*"arg"\s*:\s*"[\s\S]*?"\s*\}', out)
+        if jm and _st < 4:
+            try:
+                tj = json.loads(jm.group(0).replace('\\"', '"'))
+                tool = str(tj.get('tool', '')).lower()
+                arg = str(tj.get('arg', ''))
+                steps += 1
+                res = _asst_tool(tool, arg)
+                msgs.append({'role': 'assistant', 'content': jm.group(0)})
+                msgs.append({'role': 'user',
+                             'content': 'TOOL_OUTPUT (step ' + str(_st + 1) + ', tool=' + tool + '):\n' + str(res)})
+                continue
+            except Exception:
+                pass
+        final = out
+        break
+    if not final:
+        final = 'Abhi jawab nahi ban paya (providers busy) —2 min baad phir se bolo 🙏'
+    final = _safe(final, 1500)
+    try:
+        say({'id': 'asst', 'name': '🤖 ASSISTANT', 'color': '#a78bfa'}, final, 'reply')
+    except Exception:
+        pass
+    return {'ok': True, 'answer': final, 'steps': steps,
+            'note': '🤖 Assistant: ' + final[:110]}

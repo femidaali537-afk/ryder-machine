@@ -760,6 +760,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <div class="composer-foot">
               <div class="pills-row">
                 <button class="mode-pill" style="cursor:pointer" title="File / photo / video upload" onclick="document.getElementById('sw-file').click()">📎</button>
+                <span class="mode-pill" id="pill-asst" style="cursor:pointer" title="Personal AI assistant — bash/python se kaam karega (u85)" onclick="toggleAsst()">🤖 Assistant</span>
                 <span class="mode-pill on" title="Poora colony — ek hi best result">🧩 Colony</span>
                 <span class="mode-pill on" title="Kabhi jhooth nahi, overhype nahi">🛡️ Honesty</span>
               </div>
@@ -1365,8 +1366,37 @@ function swAttsRender(){
     }).join('');
   });
 }
+function toggleAsst(){
+  window._asstMode = !window._asstMode;
+  const p = $('pill-asst');
+  if(p) p.classList.toggle('on', !!window._asstMode);
+  toast(window._asstMode ? '🤖 ASSISTANT mode ON — poocho, bash/python se kaam karega!' : '🤖 Assistant mode OFF', !!window._asstMode);
+}
+async function runAsst(which){
+  const ids = swIds(which);
+  const inp = $(ids.inp); const t = (((inp||{}).value)||'').trim();
+  const th = $(ids.th);
+  if(!t || !th){ toast('pehle kuch likho! 🤖', false); return; }
+  window._swBusy = true;
+  th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-me">' + escL(t) + '</div>');
+  inp.value = '';
+  const tid = 'asst-typ-' + Date.now();
+  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🤖 Assistant soch raha hai + tool chala raha hai… (10–60s)</div>');
+  swScroll(th);
+  const r = await j2('/api/assistant', {text: t});
+  const tip = $(tid); if(tip) tip.remove();
+  if(r && r.ok){
+    const steps = r.steps ? '<div style="margin-top:6px;opacity:.72;font-size:.78rem;">🧰 ' + r.steps + ' tool step(s) chala</div>' : '';
+    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">🤖</span><div style="flex:1;min-width:0;">' + escL(r.answer || '') + steps + '</div></div>');
+  } else {
+    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL((r && (r.error || r.err)) || 'Assistant busy — thodi der baad try karo 🙏') + '</div></div>');
+  }
+  window._swBusy = false;
+  swScroll(th);
+}
 async function runSwarm(which){
   which = which || 'page';
+  if(window._asstMode){ return runAsst(which); }
   if(window._swBusy){ toast('⏳ colony abhi kaam kar rahi hai — ruko!', false); return; }
   const ids = swIds(which);
   const inp = $(ids.inp); const t = (((inp||{}).value)||'').trim();
@@ -1690,6 +1720,13 @@ def chat_post():
     """🎤 GOD colony chat me message kare — agents ek-ek karke sochke jawab denge!"""
     b = (request.get_json(silent=True) or {})
     return jsonify(engine.god_colony_message(b.get('text', '')))
+
+
+@app.route('/api/assistant', methods=['POST'])
+def api_assistant():
+    """🤖 ASSISTANT MODE (u85) — personal AI assistant: bash/python/web tools + mature answer."""
+    b = (request.get_json(silent=True) or {})
+    return jsonify(engine.assistant_reply(b.get('text', '')))
 
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
