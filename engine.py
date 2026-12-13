@@ -4075,8 +4075,9 @@ def snapshot_loop():
     if _SNAP_STARTED:
         return                    # 🛡️ SINGLE loop per process (load_history + start = double spawn tha!)
     _SNAP_STARTED = True
+    _sd('loop_started')   # u80f: thread-alive proof (saveDebug)
     # ⚡ 5-min saves + boot pe early save — free-tier restarts se bachav!
-    time.sleep(180)  # boot pe 3 min me PEHLA save!
+    time.sleep(20)  # u80f:180→20s — free-tier restarts pehle180s window hi nahi pakad paate the
     try: save_history()
     except Exception as e: log_error('snapshot_loop', e)
     while True:
