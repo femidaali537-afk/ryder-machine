@@ -2139,6 +2139,8 @@ def _ans_token(s):
     s = str(s or '').strip().lower()
     if not s:
         return ''
+    # u89b: PEHLI LINE = jawab (prompt contract) — steps/last-number pollution hatao
+    s = s.split(chr(10))[0].strip()
     bx = re.findall(r'\\boxed\{([^}]+)\}', str(s or ''))
     if bx:
         return str(bx[-1]).strip().strip('$').replace(' ', '')
@@ -2187,6 +2189,10 @@ def _eval_ensemble(q, lang=''):
                 raw = ''
         sol = clean_llm(raw) or ''
         if 'kaam karunga' in sol:
+            sol = ''
+        # u89: model apna NAAM jawab na de (grex identity-echo quirk)
+        if re.fullmatch(r'(glm|deepseek|kimi|llama|qwen|nemotron|gemma|mistral|ernie)'
+                        r'[\w.\-: ]{0,30}', sol.strip(), re.I):
             sol = ''
         return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol)}
 
