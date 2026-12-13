@@ -3545,7 +3545,12 @@ def _god_casual_reply(msg):
                 160, tries=['pollinations-fast', 'ai-horde-qwen4'], lane='interactive')) or ''
         except Exception:
             ans = ''
-        if not ans or _meta_bad(ans) or _gib(ans):
+        _a = str(ans).strip()
+        # u83: standalone sanity (nested _meta_bad/_gib yahan visible NAHI the → NameError tha!)
+        if (not _a or len(_a) < 2 or not re.search(r'[aeiouAEIOU\u0900-\u097F]', _a)
+                or _a.lower().startswith(('warning:', 'error:', '__'))):
+            ans = ''
+        if not ans:
             # template fallback — greeting/intro AWARE (relevant), kabhi internals NAHI
             if re.search(r'\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
                 ans = "Hello GOD 🙏! %s hazir hai — boliye, kya kaam hai?" % nm
