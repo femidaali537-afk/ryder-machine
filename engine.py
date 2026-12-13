@@ -3210,8 +3210,11 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 f"Tum COLONY WORKER ho: {a.get('name', '?')} (skill: "
                 f"{a.get('skillName') or a.get('skill') or '—'}), independent thinker. "
                 f"ANGLE: {angle}\nTASK: {str(task)[:400]}{att_txt}{pre_res}\n"
-                f"Is ANGLE se5 numbered practical points do — sirf apna best contribution, "
-                f"zero filler. Fact na pata ho toh 'pakka nahi pata'. "
+                f"RULE1: JO PUCHA usi ka jawab do — apni skill ki essay/strategy MAT do! "
+                f"RULE2: task CASUAL/greeting/chhota sawaal ho toh seedha natural1-2 line "
+                f"conversational jawab do (5 points NAHI). Warna ANGLE se5 numbered practical "
+                f"points do — sirf apna best contribution, zero filler. Fact na pata ho toh "
+                f"'pakka nahi pata'. "
                 f"(Hindi/Hinglish professional, RESULT-ONLY)", 420, lane='interactive')) or ''
         except Exception:
             ans = ''
@@ -3283,8 +3286,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                       % (str(task)[:60], len(parts), _reason))
         except Exception:
             pass
+        # u83: _reason sirf LOG me (chat me internals leak = u76 violation tha)
         final = ('Colony ke panels abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
-                 'bina jhoot ke! Thodi der baad phir se chalo 🙏 (' + _reason + ')')
+                 'bina jhoot ke! Thodi der baad phir se chalo 🙏')
     elif answered and time.time() - t0 < 85:
         joined = '\n\n'.join(f"[{pp['agent']}] {pp['answer']}" for pp in answered)
         _skbm = ''
@@ -3522,6 +3526,44 @@ def _god_swarm_reply(msg):
         log_error('god_swarm', e)
 
 
+def _god_casual_reply(msg):
+    """u83: CASUAL/greeting = TURANT conversational reply — relevant, NO panels, NO internals."""
+    try:
+        a = _best_agent_for(msg)
+        if not a:
+            return
+        nm = str(a.get('name') or 'main')
+        ml = str(msg).lower().strip()
+        ans = ''
+        try:
+            ans = str(call_llm(
+                "Tum colony ka agent '" + nm + "' ho. USER ne casually baat ki: '" + str(msg)[:200] + "'. "
+                "Natural Hinglish me1-2 lines ka conversational jawab do — relevant, warm, "
+                "bina filler, bina internal reason/technical words. Greeting ho toh greet wapas "
+                "karo. 'mai god hu' jaisa ho toh bolo: haan GOD, aap colony ke owner ho, "
+                "batao kya kaam hai.",
+                160, tries=['pollinations-fast', 'ai-horde-qwen4'], lane='interactive')) or ''
+        except Exception:
+            ans = ''
+        if not ans or _meta_bad(ans) or _gib(ans):
+            # template fallback — greeting/intro AWARE (relevant), kabhi internals NAHI
+            if re.search(r'\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
+                ans = "Hello GOD 🙏! %s hazir hai — boliye, kya kaam hai?" % nm
+            elif re.search(r"(god|i am|i'm|mai god|main god)", ml):
+                ans = "Haan GOD 🙏 — bilkul jaanta hoon, aap colony ke owner ho! %s aapki sun raha hai." % nm
+            elif re.search(r'(th[i]k|okay|ok|fine|sahi)', ml):
+                ans = "Shukriya GOD 🙏! %s ready hai — aage bolo." % nm
+            elif re.search(r'(bye|alvida)', ml):
+                ans = "Bye GOD 🙏! Jab bhi zarurat ho, %s yahan hai." % nm
+            elif re.search(r'(kaise ho|kya haal|kaisa hai)', ml):
+                ans = "Main bilkul theek hoon GOD 😄! Colony chal rahi hai — aap batao, kya scene hai?"
+            else:
+                ans = "%s yahan hai GOD 🙏 — boliye, kya baat karni hai?" % nm
+        say(a, ans, 'reply')
+    except Exception as e:
+        log_error('god_casual', e)
+
+
 def god_colony_message(text):
     """🎤 GOD ne colony chat me message kiya — SARE agents dhyan se jawab denge (ek ek se)!"""
     msg = _safe(text, 600).strip()
@@ -3568,6 +3610,16 @@ def god_colony_message(text):
             t = god_task_create(msg)
             return {'ok': True, 'msg': msg, 'responders': 1,
                     'note': '📋 TASK SET (%s) — colony ispe apni marzi se kaam karegi!' % t.get('id', '')}
+    # u83: CASUAL/greeting = instant conversational (panels/overkill NAHI — u76 relevance)
+    _casual_re = re.compile(
+        r'^(?:h{1,3}i+|hello|hey|hye|yo|oye|namaste|namaskar|thanks?|thx|ok(?:ay+)?|fine|'
+        r'by+e|gud (?:morning|night|evening)|good (?:morning|night|evening)|'
+        r'kaise ho|kya haal|kaisa hai|sab (?:theek|thik)|mai god|i am god|main god|i\'m god|'
+        r'tu thik|tum theek|tum thik|aap theek)\b')
+    if len(msg) <= 60 and _casual_re.search(msg_l):
+        threading.Thread(target=_god_casual_reply, args=(msg,), daemon=True).start()
+        return {'ok': True, 'msg': msg, 'responders': 1,
+                'note': '💬 Seedha casual jawab aa raha hai — direct agent se!'}
     # u45: SARE agents (3000) = swarm route; warna EK best agent = A-to-Z doer
     if len(msg) >= 6 and any(w in msg_l for w in _COLONY_CALL):
         threading.Thread(target=_god_swarm_reply, args=(msg,), daemon=True).start()
