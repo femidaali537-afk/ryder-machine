@@ -2880,39 +2880,69 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
     task = str(task or '')[:600].strip()
     if not task:
         return {'ok': False, 'error': 'empty task'}
-    if len(task) < 6:
-        return {'ok': True, 'task': task, 'plan': [], 'parts': [],
-                'final': 'Hii! 👋 Main aapki madad kar sakta hun — batao, kya chahiye? '
-                         'Thoda detail me likho (jaise "3 saving tips" ya "earning plan '
-                         'banao") — batate hi 3000 agents ka colony turant jut jayega 🏝️',
-                'ms': 0, 'truncated': False, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
-    # u69: CHIT-CHAT bypass — "How are you" jaise social sawal poora swarm NAHI jhehte
-    # (workers trivia-MCQ likh dete the + W-label leak). Seedha quick conversational reply.
-    if len(task) <= 60 and re.match(
+    # u75: CHIT-CHAT — SHORT ya greeting = mature natural smalltalk (canned/duplicate reply BANNED!)
+    # (u69 upgrade: history + random angle + anti-repeat — "How are you" dobara SAME reply = bakwas!)
+    if len(task) < 6 or (len(task) <= 60 and re.match(
             r'^(?:hi+(?:\s+there)?|hello+(?:\s+there)?|hey+(?:\s+there)?|yo|hola|namaste|namaskar|salam|'
             r'how\s*(?:are|r)\s*(?:u|you)(?:\s+doing)?(?:\s+today)?|how\s*are\s*you|hows?\s*it\s*going|'
             r"what'?s\s*up|wassup|"
             r'good\s*(?:morning|afternoon|evening|night)|'
             r'kaise\s*(?:ho|aap)|theek\s*ho|thik\s*ho|kya\s*haal|sab\s*(?:theek|thik)\s*(?:hai|ho)|'
+            r'kya\s+kar\s+rahe\s+(?:ho|tum)|acha|accha|lol|haha|maza\s+aaya|'
             r'thank(?:s| you)?|shukriya|dhanyavaad|dhanyavad|'
             r'bye(?:\s*bye)?|tata|goodbye|'
             r'i\s*love\s*you|miss\s*you|how\s*do\s*you\s*do|what\s*up)'
-            r'[\s!.?\u2026]*$', task, re.I):
+            r'[\s!.?\u2026]*$', task, re.I)):
         _stage('merge')
-        try:
-            _stq = str(call_llm(
-                'Tum COLONY ho — dostana Hinglish,1-2 short lines, koi list/label/structure nahi. '
-                'User ne greeting/poochi: "' + task + '" — uska seedha natural jawab do '
-                '(haal-chaal, phir poochho kya madad chahiye). (' + lang_hint() + ')',
-                220, lane='interactive')).strip()
-        except Exception:
+
+        def _nrm(t):
+            return re.sub(r'[^a-z0-9 ]+', ' ', str(t or '').lower()).strip()
+
+        # conversation context — reply KABHI repeat na ho + jud ke bolen
+        _recent = list(state.get('chat') or [])[-8:]
+        _ctx = ' || '.join(f"{m.get('agent', '?')}: {str(m.get('text', ''))[:70]}" for m in _recent)
+        _done = {_nrm(m.get('text')) for m in _recent}
+        _angle = random.choice(['halka mazakiya par classy', 'seedha aur direct',
+                                'thoda warm-caring', 'short aur crisp',
+                                'thoda thoughtful lekin natural'])
+        _stq, _tries = '', 0
+        while _tries < 3:
+            _tries += 1
+            try:
+                _stq = str(call_llm(
+                    'TUM ek mature, naturally conversational companion ho — bilkul jaise ek '
+                    'clear-thinking insan baat karta hai: natural warmth, seedhi baat, koi '
+                    'robotic pattern nahi (best-in-class assistant jaisi smoothness, par apni '
+                    f'asli personality). User ne bola: "{task[:120]}". '
+                    f'AB TAK KI BAAT: [{_ctx}] — is context se JUD ke jawab de. '
+                    f'Aaj ka style: {_angle}. '
+                    'RULES: (1) HAR jawab UNIQUE — pichhla jawab ya uska koi line repeat BANNED; '
+                    'same sawal dobara aaya ho toh bhi bilkul alag angle se. '
+                    '(2) Natural human Hinglish — formulaic opener/filler/label/list BANNED. '
+                    '(3) 1-3 short lines: pehle seedha natural jawab, end me naturally pooch lo '
+                    'aage kya help chahiye. (4) Max 1 emoji. '
+                    + ('(TUNE PICHHLA JAWAB DOHRA DIYA — is baar BILKUL ALAG likh!) ' if _tries > 1 else '')
+                    + f'({lang_hint()})', 260, lane='interactive')).strip()
+            except Exception:
+                _stq = ''
+            _stq = clean_llm(_stq) or ''
+            # u75b: META-ECHO guard — prompt ke rules dohre ya bullet-list = invalid (retry→fallback)
+            _meta = bool(_stq) and (
+                re.search(r'unique answer|repeat banned|same question again|thoughtful but natural'
+                          r'|rules?\s*:|style\s*:|max\s*\d+\s*emoji|short lines?:', _stq, re.I)
+                or re.search(r'(?m)^\s*[-•*]\s', _stq))
+            if (_stq and len(_stq) >= 3 and 'kaam karunga' not in _stq
+                    and not _meta and _nrm(_stq) not in _done):
+                break
             _stq = ''
-        _stq = clean_llm(_stq) or ''
-        # NOTE: _meta_bad/_gib = swarm_sandbox ke ANDAR baad me define hote hain (nested) —
-        # early-branch unhe call nahi kar sakti (UnboundLocalError). Inline lazy/empty check:
-        if not _stq or 'kaam karunga' in _stq or len(_stq.strip()) < 3:
-            _stq = ('Main bilkul theek hun, shukriya! 🏝️ Aap batao — aaj kya kaam hai? '
-                    'Koi plan/tips chahiye toh seedha likho, colony turant jut jayega 🙌')
+        if not _stq:   # LLM fail = varied natural fallback (EK hi canned line = BANNED)
+            _stq = random.choice([
+                'Main bilkul theek hun, shukriya! \U0001f60a Tum batao — aaj kya scene hai?',
+                'All good yahan! Colony kaam pe lagi hai — tum batao, kya chahiye?',
+                'Badhiya chal raha hai sab! Tum sunao — aaj kya help karun?',
+                'Theek-thaak hun, dhanyavaad! Batao, kis cheez me madad chahiye?',
+                'Sab mast hai! \U0001f3dd Aap bolo — aaj ka kya plan hai?',
+            ])
         return {'ok': True, 'task': task, 'plan': [], 'parts': [], 'final': _stq,
                 'ms': int((time.time() - t0) * 1000), 'truncated': False,
                 'smalltalk': True, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
