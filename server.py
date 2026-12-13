@@ -73,6 +73,13 @@ def _bw_add(n):
         _BW['m'] = mk
         _BW['b'] = 0
     _BW['b'] += max(0, int(n))
+    # u80c: AUTO-GUARD — egress khud ko kabhi5GB na chhue
+    #   >3.5GB → bg cap200/h · >4.5GB → bg30/h (interactive chat EXEMPT hamesha)
+    b = _BW['b']
+    if b > 4.5 * 1024 ** 3:
+        os.environ['BG_HOUR_CAP'] = '30'
+    elif b > 3.5 * 1024 ** 3:
+        os.environ['BG_HOUR_CAP'] = '200'
 
 @app.after_request
 def _resp_polish(r):
