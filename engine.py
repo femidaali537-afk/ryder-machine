@@ -3984,13 +3984,42 @@ CHAT_LINES = [
     'mera apna terminal ab ready hai! 🖥️', 'freewill ka matlab hai — apna faisla khud!',
 ]
 
+_RR = {'i': 0}   # u82: round-robin cursor for action_loop
+
+
+def rollcall_loop():
+    """u82: ROLL-CALL — har4s ek nayi agent (round-robin) bole = full3000 coverage ~3.3hr.
+    LLM-FREE (congested lanes se independent) + personalized (goal/skill) + CHAT_LINES mix."""
+    _rc = {'i': 0}
+    time.sleep(10)
+    while True:
+        try:
+            ags = state['agents']
+            if ags:
+                _rc['i'] = (_rc['i'] + 1) % len(ags)
+                a = ags[_rc['i']]
+                opts = []
+                g = str(a.get('goal') or '').strip()
+                s = str(a.get('skill') or '').strip()
+                if g:
+                    opts.append(g + ' — aaj phir se try karunga 🔥')
+                if s:
+                    opts.append(s + ' pe mehnat chal rahi hai 💻')
+                opts.append(pick_fresh(CHAT_LINES))
+                say(a, random.choice(opts), 'idea')
+        except Exception as e:
+            log_error('rollcall', e)
+        time.sleep(4)
+
+
 def action_loop():
     while True:
         try:
             owner_tick()   # 👑 OWNER (u74): distill/15 · grow/40 — JS cadence
             agents = state['agents']
             if agents:
-                agent = pick(agents) or agents[0]   # u81: FULL activation — sare3000 agents rotation me (user order)
+                _RR['i'] = (_RR['i'] + 1) % len(agents)
+                agent = agents[_RR['i']]   # u82: ROUND-ROBIN — har agent ki baari (fair full coverage)
                 roll = random.random()
                 text = None
                 if roll < 0.32:
@@ -4119,6 +4148,7 @@ def start():
     threading.Thread(target=action_loop, daemon=True).start()
     threading.Thread(target=snapshot_loop, daemon=True).start()
     threading.Thread(target=training_campaign, daemon=True).start()   # 🎖️ auto training!
+    threading.Thread(target=rollcall_loop, daemon=True).start()   # u82: full-activation roll-call
     # ⚡ MEMORY FIX: buffer sirf last 5000 (archives me POORI history safe!)
     if len(state['chat']) > 5000:
         state['chat'] = state['chat'][-5000:]
