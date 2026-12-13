@@ -1851,11 +1851,11 @@ def run_verify_code(code, timeout=8):
 
 
 ENSEMBLE_FAMS = [
-    # u89: LIVE families (purane = dead keys absent!) — grex keyless first
-    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A — frontier-free strong
+    # u89b: TOP-grex-only (weak members = vote pollution — auto/nim/horde/kilo OUT)
+    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A
     ['grex-dsr2', 'grex-maverick', 'grex-nemo550'],               # B — reasoning diversity
-    ['grex-auto', 'nim-minimax', 'ai-horde-qwen4'],               # C — router+NIM+horde
-    ['grex-glm53', 'grex-dsr2', 'kilo-lightning'],                # D — extra independent vote
+    ['grex-glm53', 'grex-dsr2', 'grex-kimik4'],                   # C — strong re-vote
+    ['grex-dsv4', 'grex-maverick', 'grex-kimik4'],                # D — strong re-vote
 ]
 
 
