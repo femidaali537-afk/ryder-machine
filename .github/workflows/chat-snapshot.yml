@@ -31,7 +31,7 @@ jobs:
                   'Accept': 'application/vnd.github+json', 'User-Agent': 'snap'})
               return json.load(urllib.request.urlopen(r, timeout=30))
           chat = json.load(urllib.request.urlopen(
-              'https://x402-earnings-api.onrender.com/api/chat?full=1', timeout=30))
+              'https://x402-earnings-api-cx2o.onrender.com/api/chat?full=1', timeout=30))
           # create branch if missing
           try:
               gh(f'https://api.github.com/repos/{repo}/branches/{branch}')

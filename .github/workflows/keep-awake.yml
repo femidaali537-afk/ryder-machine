@@ -20,7 +20,7 @@ jobs:
       - name: Ping Render /health (prevent sleep)
         run: |
           for i in 1 2 3; do
-            if curl -fsS -m 20 https://x402-earnings-api.onrender.com/health > /tmp/h.json; then
+            if curl -fsS -m 20 https://x402-earnings-api-cx2o.onrender.com/health > /tmp/h.json; then
               echo "OK ping #$i at $(date -u +%H:%M:%S) — $(head -c 140 /tmp/h.json)"
               exit 0
             fi
