@@ -500,7 +500,12 @@ PROVIDERS = [
     ('nvidia-kimi-k31', 'https://integrate.api.nvidia.com/v1/chat/completions', 'moonshotai/kimi-k3.1-pro', 7, None, 'NVIDIA_KEY'),
     # u85: GH Models = RETIRED2026-07-30 (row hata di)
     # u86: KEYLESS free gateways (user tip: free-llm repos) — grexlabs = no-account, NIM =33 models hamare key se
+    ('grex-kimik4', 'https://api.grexlabs.in/v1/chat/completions', 'moonshotai/kimi-k4:free', 12, 'anonymous', None),
     ('grex-dsv4', 'https://api.grexlabs.in/v1/chat/completions', 'deepseek/deepseek-v4:free', 12, 'anonymous', None),
+    ('grex-glm53', 'https://api.grexlabs.in/v1/chat/completions', 'zhipu/glm-5.3:free', 12, 'anonymous', None),
+    ('grex-dsr2', 'https://api.grexlabs.in/v1/chat/completions', 'deepseek/deepseek-r2:free', 12, 'anonymous', None),
+    ('grex-maverick', 'https://api.grexlabs.in/v1/chat/completions', 'meta/llama-4-maverick:free', 12, 'anonymous', None),
+    ('grex-nemo550', 'https://api.grexlabs.in/v1/chat/completions', 'nvidia/nemotron-3-ultra-550b:free', 12, 'anonymous', None),
     ('grex-auto', 'https://api.grexlabs.in/v1/chat/completions', 'auto:free', 12, 'anonymous', None),
     ('nim-minimax', 'https://integrate.api.nvidia.com/v1/chat/completions', 'minimaxai/minimax-m3.1-flash', 9, None, 'NVIDIA_KEY'),
     ('nim-gemma', 'https://integrate.api.nvidia.com/v1/chat/completions', 'google/gemma-3-12b-it', 8, None, 'NVIDIA_KEY'),
@@ -4315,8 +4320,10 @@ def assistant_reply(text):
         out = ''
         for _round in range(2):   # u85b: congestion retry (2 rounds × full lane list)
             out = str(call_llm(msgs, max_tokens=700,
-                               tries=['grex-dsv4', 'grex-auto', 'nim-minimax', 'gemini-flash',
-                                      'groq-oss120', 'kimi-k3-direct', 'nim-gemma',
+                               tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
+                                      'grex-maverick', 'grex-nemo550', 'grex-auto',
+                                      'nim-minimax', 'gemini-flash', 'groq-oss120',
+                                      'kimi-k3-direct', 'nim-gemma',
                                       'ai-horde-qwen4', 'ai-horde-qwen38', 'ai-horde-llama',
                                       'ai-horde-apertus', 'kilo-lightning', 'kilo-auto',
                                       'ai-horde-gemma4'],
