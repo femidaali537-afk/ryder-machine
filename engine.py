@@ -510,12 +510,27 @@ def key_for(prov):
     return static_key or ''
 
 _LLM_BG_SEM = threading.BoundedSemaphore(4)   # 🚦 bg LLM calls ≤4 concurrent — interactive FREE!
+_BG_HOUR = {'until': 0, 'n': 0}   # u80: bg hourly cap counter (runaway-burn guard)
 
 
 def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
     """Provider rotation — free backends!
     🛡️ CIRCUIT BREAKER: lagataar 3 fail = 60s cooldown (provider rest pe).
-    🚀 LANE: 'interactive' = fastest provider pehle (user chat); 'bg' = rotation."""
+    🚀 LANE: 'interactive' = fastest provider pehle (user chat); 'bg' = rotation.
+    🛑 u80: bg hourly CAP (BG_HOUR_CAP env, default1500/h) = runaway-loop/burn guard — chat EXEMPT."""
+    if lane == 'bg':
+        try:
+            _cap = int(os.environ.get('BG_HOUR_CAP', '1500') or '0')
+        except Exception:
+            _cap = 1500
+        if _cap > 0:
+            _nt = time.time()
+            if _BG_HOUR['until'] < _nt:
+                _BG_HOUR['until'] = _nt + 3600
+                _BG_HOUR['n'] = 0
+            _BG_HOUR['n'] += 1
+            if _BG_HOUR['n'] > _cap:
+                return ''
     n = len(PROVIDERS)
     order = list(range(n))
     _llm_rr[0] += 1

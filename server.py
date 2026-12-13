@@ -63,14 +63,48 @@ def _ok(msg=''):
 
 # ══════════════ MINOR POLISH — headers + error handlers ══════════════
 
+# u80: EGRESS METER — Render free =5GB/mo egress; har byte count (req=prompt out, resp=out)
+_BW = {'m': '', 'b': 0}
+
+def _bw_add(n):
+    import datetime as _dt
+    mk = _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m')
+    if _BW['m'] != mk:
+        _BW['m'] = mk
+        _BW['b'] = 0
+    _BW['b'] += max(0, int(n))
+
 @app.after_request
 def _resp_polish(r):
-    """Security + info headers — har response pe!"""
+    """Security + info headers — har response pe! + u80 byte meter."""
+    try:
+        clen = request.content_length or 0          # request body = prompt (egress on Render)
+        rlen = len(r.get_data(as_text=False) or b'')  # response body (egress)
+        _bw_add(clen + rlen)
+    except Exception:
+        pass
     r.headers.setdefault('X-Content-Type-Options', 'nosniff')
     r.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     r.headers.setdefault('Referrer-Policy', 'no-referrer')
     r.headers.setdefault('X-Powered-By', 'python-venv')  # NOTE: headers latin-1 only — NO emoji!
     return r
+
+@app.route('/api/bw')
+def api_bw():
+    """u80: egress usage this month — Render5GB limit ke against me."""
+    used = _BW['b']
+    limit = 5 * 1024 ** 3
+    import calendar, datetime as _dt
+    now = _dt.datetime.now(_dt.timezone.utc)
+    dim = calendar.monthrange(now.year, now.month)[1]
+    day = now.day
+    return jsonify({
+        'month': _BW['m'], 'used_bytes': used, 'used_mb': round(used / 1048576, 1),
+        'limit_gb': 5, 'pct': round(100.0 * used / limit, 2),
+        'avg_mb_per_day': round(used / 1048576 / max(1, day), 1),
+        'projected_gb': round(used / 1073741824 * dim / max(1, day), 2),
+        'warn': used > 4 * 1024 ** 3,
+    })
 
 @app.errorhandler(500)
 def _server_error(e):
