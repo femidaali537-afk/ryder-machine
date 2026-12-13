@@ -498,7 +498,12 @@ PROVIDERS = [
     ('kimi-k3-direct', 'https://api.moonshot.ai/v1/chat/completions', 'kimi-k3', 7, None, 'MOONSHOT_KEY'),
     # u78b: FREE Kimi via NVIDIA NIM (no card,40 RPM free) — kimi-k3.1-pro live on integrate.api.nvidia.com ✓
     ('nvidia-kimi-k31', 'https://integrate.api.nvidia.com/v1/chat/completions', 'moonshotai/kimi-k3.1-pro', 7, None, 'NVIDIA_KEY'),
-    # u85: GH Models = RETIRED2026-07-30 (row hata di) — strong brain = GEMINI_KEY/GROQ_KEY (free, no card)
+    # u85: GH Models = RETIRED2026-07-30 (row hata di)
+    # u86: KEYLESS free gateways (user tip: free-llm repos) — grexlabs = no-account, NIM =33 models hamare key se
+    ('grex-dsv4', 'https://api.grexlabs.in/v1/chat/completions', 'deepseek/deepseek-v4:free', 12, 'anonymous', None),
+    ('grex-auto', 'https://api.grexlabs.in/v1/chat/completions', 'auto:free', 12, 'anonymous', None),
+    ('nim-minimax', 'https://integrate.api.nvidia.com/v1/chat/completions', 'minimaxai/minimax-m3.1-flash', 9, None, 'NVIDIA_KEY'),
+    ('nim-gemma', 'https://integrate.api.nvidia.com/v1/chat/completions', 'google/gemma-3-12b-it', 8, None, 'NVIDIA_KEY'),
 ]
 _llm_rr = [0]
 _llm_last = {}
@@ -4310,7 +4315,8 @@ def assistant_reply(text):
         out = ''
         for _round in range(2):   # u85b: congestion retry (2 rounds × full lane list)
             out = str(call_llm(msgs, max_tokens=700,
-                               tries=['gemini-flash', 'groq-oss120', 'kimi-k3-direct',
+                               tries=['grex-dsv4', 'grex-auto', 'nim-minimax', 'gemini-flash',
+                                      'groq-oss120', 'kimi-k3-direct', 'nim-gemma',
                                       'ai-horde-qwen4', 'ai-horde-qwen38', 'ai-horde-llama',
                                       'ai-horde-apertus', 'kilo-lightning', 'kilo-auto',
                                       'ai-horde-gemma4'],
