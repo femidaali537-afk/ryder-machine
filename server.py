@@ -2116,7 +2116,7 @@ def reasoning():
 def llm_keys():
     if request.method == 'POST':
         b = request.get_json(silent=True) or {}
-        ok = ['GROQ_KEY', 'GEMINI_KEY', 'LLM7_KEY', 'HF_KEY', 'SAMBA_KEY', 'COHERE_KEY', 'ZAI_KEY', 'NIM_KEY', 'OR_KEY', 'MISTRAL_KEY', 'CEREBRAS_KEY']
+        ok = ['GROQ_KEY', 'GEMINI_KEY', 'LLM7_KEY', 'HF_KEY', 'SAMBA_KEY', 'COHERE_KEY', 'ZAI_KEY', 'NIM_KEY', 'OR_KEY', 'MISTRAL_KEY', 'CEREBRAS_KEY', 'MOONSHOT_KEY', 'NVIDIA_KEY']
         name, key = b.get('name'), b.get('key')
         if name not in ok or not key or len(str(key)) < 8:
             return jsonify({'ok': False, 'error': 'valid name + key chahiye', 'allowed': ok}), 400

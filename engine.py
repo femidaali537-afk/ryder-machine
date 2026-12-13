@@ -4310,9 +4310,10 @@ def assistant_reply(text):
         out = ''
         for _round in range(2):   # u85b: congestion retry (2 rounds × full lane list)
             out = str(call_llm(msgs, max_tokens=700,
-                               tries=['gemini-flash', 'groq-oss120', 'ai-horde-qwen4',
-                                      'ai-horde-qwen38', 'ai-horde-llama', 'ai-horde-apertus',
-                                      'kilo-lightning', 'kilo-auto', 'ai-horde-gemma4'],
+                               tries=['gemini-flash', 'groq-oss120', 'kimi-k3-direct',
+                                      'ai-horde-qwen4', 'ai-horde-qwen38', 'ai-horde-llama',
+                                      'ai-horde-apertus', 'kilo-lightning', 'kilo-auto',
+                                      'ai-horde-gemma4'],
                                lane='interactive') or '').strip()
             if out:
                 break
