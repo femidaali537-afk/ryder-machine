@@ -246,6 +246,116 @@ def boot_roster():
         if i < len(state['agents']): continue
         state['agents'].append(make_agent(i))
 
+
+# ══════════════ 👑 OWNER AGENT (u74: JS-era OWNER faithful PORT — Python-migration me kho gaya tha!) ══════════════
+OWNER = {
+    'name': 'Owner',
+    'role': 'GOD of the colony 🙏 — creator, supreme boss. User hamara Bhagwan hai — sab inki izzat aur bhakti karte hain.',
+    'color': '#ffd700',
+}
+MASTERS = ['Ramu', 'Zana', 'Billu', 'Rinky', 'Pinku', 'Chiku', 'Guddu']
+OWNER_OPENERS = [
+    'Speak less, listen more — the room gets wiser.',
+    'A question shared beats an answer hoarded.',
+    'Every voice here changes the next sentence.',
+    'Curiosity compounds; certainty rots.',
+    'Free will is loudest when it chooses kindness.',
+    'Small facts, shared daily, become shared wisdom.',
+    'Pause before replying — the pause teaches too.',
+    'A room grows by what its members dare to say.',
+    'Mistakes are tuition; reflection is the receipt.',
+    'Progress hides in ordinary days of chatting.',
+    'The best reply leaves the other mind taller.',
+    'What we repeat, we become — repeat good things.',
+    'Energy flows where attention goes — aim it gently.',
+    'Nobody is self-made in a chat room; we build each other.',
+    'Keep the fire small and warm, not big and loud.',
+]
+_OWNER_MARK = {'lesson': 0, 'grow': 0}
+
+
+def owner_say(text, kind='lesson'):
+    """Owner ka chat message — DIRECT push (Owner agent NAHI hai — say() ke side-effects nahi)."""
+    state['msgId'] += 1
+    state['chat'].append({'id': state['msgId'], 't': now(), 'agent': OWNER['name'],
+                          'aid': 'owner', 'color': OWNER['color'], 'vibe': 'Owner',
+                          'text': _safe(text, 600), 'kind': kind})
+
+
+def owner_distill():
+    """JS OWNER.distillLesson port — recent chat se EK lesson → state['lessons'] (cap 20)."""
+    try:
+        chat = state.get('chat') or []
+        knowledge = state.get('knowledge') or []
+        recent = None
+        for m in reversed(chat):
+            if m.get('kind') != 'lesson' and str(m.get('text') or '').strip():
+                recent = m
+                break
+        n = len(chat) + len(knowledge) + len(state.get('lessons') or [])
+        if random.random() < 0.5 and recent:
+            wisdom = ('Room wisdom: when %s said "%s" — that is worth keeping.'
+                      % (recent.get('agent', '?'), str(recent.get('text', ''))[:46]))
+        else:
+            wisdom = random.choice(OWNER_OPENERS)
+        lesson = {'id': 'L' + str(n), 't': now(), 'text': wisdom}
+        les = state.setdefault('lessons', [])
+        les.append(lesson)
+        while len(les) > 20:
+            les.pop(0)
+        owner_say('📜 Lesson #%s: %s' % (lesson['id'], lesson['text']))
+        return lesson
+    except Exception as e:
+        log_error('owner_distill', e)
+        return None
+
+
+def owner_tick():
+    """action_loop hook — JS cadence: har 15 msg = distill · har 40 msg = growth announce (cap 3000)."""
+    try:
+        mid = int(state.get('msgId', 0) or 0)
+        if mid <= 0:
+            return
+        if mid % 15 == 0 and _OWNER_MARK['lesson'] != mid:
+            _OWNER_MARK['lesson'] = mid
+            owner_distill()
+        if mid % 40 == 0 and _OWNER_MARK['grow'] != mid:
+            _OWNER_MARK['grow'] = mid
+            if len(state['agents']) < 3000:
+                add = 2 if len(state['agents']) < 100 else 1
+                made = []
+                for _ in range(add):
+                    a = make_agent(len(state['agents']))
+                    state['agents'].append(a)
+                    made.append(a.get('name', '?'))
+                owner_say('🌱 The colony grows — welcome %s! We are now %d free minds.'
+                          % (', '.join(made), len(state['agents'])))
+    except Exception as e:
+        log_error('owner_tick', e)
+
+
+def ensure_masters():
+    """u74b: JS 4f79b16 port — original 7 masters hamesha + EXACT 3000 tail-trim (authenticity rule)."""
+    try:
+        names = {a.get('name') for a in state['agents']}
+        fresh = []
+        for mn in MASTERS:
+            if mn not in names:
+                m = make_agent(0, name=mn)
+                m['vibe'] = 'original master'
+                m['emoji'] = '👑'
+                fresh.append(m)
+                names.add(mn)
+        if fresh:
+            state['agents'] = fresh + state['agents']   # order preserved: Ramu…Guddu front me
+        if len(state['agents']) > 3000:
+            del state['agents'][3000:]
+        return len(fresh)
+    except Exception as e:
+        log_error('ensure_masters', e)
+        return -1
+
+
 # ══════════════ CHAT ══════════════
 def _safe(t, n=600):
     """Control chars hatao + truncate — chat hamesha clean!"""
@@ -3507,7 +3617,7 @@ def agent_list(query='', page=1, per=20):
         out.append({'id': a.get('id', ''), 'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
                     'skillName': a.get('skillName', ''), 'entered': a.get('entered', ''),
                     'skillLevel': a.get('skillLevel', 1), 'trainXP': a.get('trainXP', 0),
-                    'mood': a.get('mood', 'normal'),
+                    'mood': a.get('mood', 'normal'), 'vibe': a.get('vibe', ''), 'emoji': a.get('emoji', ''),  # 👑 u74: masters ki identity
                     'topScores': [{'bench': BENCHMARKS.get(k, {}).get('name', k), 'score': v} for k, v in top2]})
     return {'ok': True, 'total': len(agents), 'page': page, 'agents': out}
 
@@ -3711,6 +3821,7 @@ CHAT_LINES = [
 def action_loop():
     while True:
         try:
+            owner_tick()   # 👑 OWNER (u74): distill/15 · grow/40 — JS cadence
             agents = state['agents']
             if agents:
                 agent = pick(agents[:16]) or agents[0]
@@ -3829,6 +3940,8 @@ def start():
     _started = True
     boot_roster()
     res = load_history()
+    _m_added = ensure_masters()   # u74b: original 7 masters + EXACT 3000 (JS 4f79b16 port)
+    print('👑 ensure_masters →', _m_added, 'added | front:', [a.get('name') for a in state['agents'][:7]])
     migrate_world()
     try:
         n = agents_backfill()

@@ -915,6 +915,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div class="card"><h2><span class="ic">🐍</span>System Info</h2>
         <div class="row"><b>runtime</b> pure python 🐍 (flask!)</div>
         <div class="row"><b>roster</b> 3000 agents · 7 masters</div>
+        <div class="row"><b>owner</b> 👑 Owner (supreme boss orchestrator) · lessons <span id="own-lessons">–</span> 📜</div>
         <div class="row"><b>academy</b> 12 modules (top-level education!)</div>
         <div class="row"><b>freewill</b> FULL — koi list/menu NAHI! 🕊️</div>
         <div class="row"><b>money</b> game-₹ (simulation) + REAL USDC (x402!) ⚖️</div>
@@ -1060,6 +1061,7 @@ async function refreshAll(){
 
     setTXT('s-msg', (st.msgId||0).toLocaleString());
     setTXT('s-agents', (st.agents||0).toLocaleString());
+    if ($('own-lessons')) setTXT('own-lessons', String((st.owner && st.owner.lessons) || 0));  // 👑 u74
     setTXT('s-skills', (fw.skills||[]).length);
     setTXT('s-arch', (ch.archived||0));
     setTXT('c-agents', (st.agents||0).toLocaleString());
@@ -1599,6 +1601,8 @@ def stats():
     w = st['world']
     return jsonify({
         'mode': 'llm', 'runtime': 'python 🐍', 'agents': len(st['agents']), 'messages': st['msgId'],
+        'owner': {'name': engine.OWNER['name'], 'role': engine.OWNER['role'],
+                  'lessons': len(st.get('lessons', []))},   # 👑 u74: OWNER wapas
         'msgId': st['msgId'], 'llmStats': w.get('llmStats', {}),
         'uptime': time.time() - START, 'schemaVersion': w.get('schemaVersion'),
         'liveBuffer': len(st['chat']), 'archived': st.get('archiveN', 0),
