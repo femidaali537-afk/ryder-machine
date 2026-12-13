@@ -1823,15 +1823,17 @@ def _llm_eval(prompt, tokens, need_code=False):
         if need_code and not re.search(r'```|def |import |print\(|=\s|\(\s*\)', str(r)):
             return False   # "Analyzing..." jaisi meta-narration = code NAHI
         return True
+    _TRY = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
+            'grex-maverick', 'grex-nemo550', 'grex-auto']   # u89: grex-strong (pollinations gibberish OUT)
     for _ in range(2):
-        r = str(call_llm(prompt, tokens, lane='interactive')) or ''
+        r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
         if _valid(r):
             return r
     try:
         time.sleep(62)
     except Exception:
         pass
-    r = str(call_llm(prompt, tokens, lane='interactive')) or ''
+    r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
     return r if _valid(r) else ''
 
 
