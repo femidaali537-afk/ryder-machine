@@ -3536,16 +3536,16 @@ def _god_casual_reply(msg):
         nm = str(a.get('name') or 'main')
         ml = str(msg).lower().strip()
         # STEP-1: known patterns = INSTANT clean template (no LLM, zero garbage risk)
-        if re.search(r'\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
+        if re.search(r'^\s*\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
             say(a, "Hello GOD \U0001f64f! %s hazir hai \u2014 boliye, kya kaam hai?" % nm, 'reply')
             return
-        if re.search(r"(god|i am|i'm|mai god|main god)", ml):
+        if re.search(r"^\s*(god|i am|i'm|mai god|main god)\b", ml):
             say(a, "Haan GOD \U0001f64f \u2014 bilkul jaanta hoon, aap colony ke owner ho! %s aapki sun raha hai." % nm, 'reply')
             return
-        if re.search(r'\b(th[i]k|okay|ok|fine|sahi)\b', ml):
+        if re.search(r'^\s*\b(th[i]k|okay|ok|fine|sahi)\b', ml):
             say(a, "Shukriya GOD \U0001f64f! %s ready hai \u2014 aage bolo." % nm, 'reply')
             return
-        if re.search(r'\b(bye|alvida)\b', ml):
+        if re.search(r'^\s*\b(bye|alvida)\b', ml):
             say(a, "Bye GOD \U0001f64f! Jab bhi zarurat ho, %s yahan hai." % nm, 'reply')
             return
         if re.search(r'(kaise ho|kya haal|kaisa hai)', ml):
