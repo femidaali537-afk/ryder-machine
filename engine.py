@@ -493,6 +493,9 @@ PROVIDERS = [
     ('zai-glm', 'https://api.z.ai/api/paas/v4/chat/completions', 'glm-4.7-flash', 10, None, 'ZAI_KEY'),
     ('or-free', 'https://openrouter.ai/api/v1/chat/completions', 'openrouter/free', 12, None, 'OR_KEY'),
     ('cerebras-qwen', 'https://api.cerebras.ai/v1/chat/completions', 'qwen-3-coder-480b', 12, None, 'CEREBRAS_KEY'),
+    # u78: DIRECT Moonshot key (user ka sk-ms-…) — auth ✓ PAR account zero-balance → recharge tak blocked;
+    # key set hote hi auto-activate (key_for env se padhta hai)
+    ('kimi-k3-direct', 'https://api.moonshot.ai/v1/chat/completions', 'kimi-k3', 7, None, 'MOONSHOT_KEY'),
 ]
 _llm_rr = [0]
 _llm_last = {}
