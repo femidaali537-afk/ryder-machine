@@ -1,11 +1,15 @@
-# 🤖 Keep Agents Alive — pings Render every5 min so the free instance
-# never sleeps (15-min idle timeout) → AI agents stay active for lifetime.
+# 🤖 Keep Agents Alive — pings Render every10 min so the free instance
+# never sleeps (15-min idle timeout) → colony LIVE24/7.
+# ⏳ HOURS MATH (u77): Render free =750 instance-hrs/calendar-month, reset1st.
+#    ONE always-on service =24×31 =744h ≤750 ✓ (Render docs ka documented pattern).
+#   10-min ping = safely under15-min spin-down +50% fewer Actions runs than */5.
+#    (spun-down service =0 hrs but colony DEAD — user wants LIVE → always-on.)
 # Public repo → GitHub Actions runs are FREE & unlimited.
 name: 🤖 Keep Agents Alive
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:

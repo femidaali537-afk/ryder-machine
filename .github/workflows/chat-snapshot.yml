@@ -1,11 +1,12 @@
-# 💾 Snapshot Chat — saves full agent chat to `chat-history` branch every15 min.
-# History survives Render restarts/deploys (app restores from raw URL on boot).
+# 💾 Snapshot Chat — saves full agent chat to `chat-history` branch every30 min.
+# History survives Render restarts/deploys/spin-downs (app restores from raw URL on boot).
+# ⏳ u77: */15→*/30 (payload16KB → bandwidth trivial either way; data-loss window ≤30min).
 # Uses built-in GITHUB_TOKEN — no secrets needed. Repo = public → app reads free.
 name: 💾 Snapshot Chat
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '30 * * * *'
   workflow_dispatch:
 
 permissions:
