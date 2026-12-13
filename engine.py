@@ -3554,11 +3554,17 @@ def _god_casual_reply(msg):
         # STEP-2: genuine casual = LLM -> strict sanity -> template fallback
         ans = ''
         try:
+            _intent = ('greeting' if re.search(r'\b(hi|hii+|hello|hey)\b', ml) else
+                       'question' if re.search(r'\b(kya|kyun|kyu|kaise|kab|kaun|why|what|how|when)\b', ml) else
+                       'reaction/opinion')
             ans = str(call_llm(
-                "Tum colony ka agent '" + nm + "' ho. USER ne casually baat ki: '" + str(msg)[:200] + "'. "
-                "Natural simple Hinglish me1-2 lines ka conversational jawab \u2014 relevant, warm, "
-                "bina filler, bina technical/internal words. Ajeeb/robotic shaili NAHI \u2014 rozmarra Hinglish bolo.",
-                160, tries=['pollinations-fast', 'ai-horde-qwen4'], lane='interactive')) or ''
+                "Tum colony ke MATURE agent '" + nm + "' ho. USER ka message: '" + str(msg)[:250] + "' "
+                "(intent: " + _intent + "). Intent ke HISAB SE seedha jawab do — Hinglish me1-2 lines, "
+                "logic saaf, normal insaan jaisi baat, bina bakwas/bina drama/bina robotic filler/bina "
+                "technical internal words. Greeting ho toh naturally greet; reaction/opinion ho toh short "
+                "thoughtful response; sawaal ho toh seedha jawab. Jo PUCHA usi pe raho.",
+                170, tries=['kilo-lightning', 'ai-horde-llama', 'ai-horde-qwen4', 'ai-horde-qwen38'],
+                lane='interactive')) or '' 
         except Exception:
             ans = ''
         _a = str(ans).strip()
@@ -3632,6 +3638,15 @@ def god_colony_message(text):
         threading.Thread(target=_god_casual_reply, args=(msg,), daemon=True).start()
         return {'ok': True, 'msg': msg, 'responders': 1,
                 'note': '💬 Seedha casual jawab aa raha hai — direct agent se!'}
+    # u84: SHORT non-task = MATURE CONVERSATION (intent-following); TASK-ish = sandbox-style execution
+    _taskish = re.search(
+        r'\b(banao|bana\s*de|banado|likho|likh\s*do|dhundho|khojho|check|calculate|nikal|'
+        r'install|fetch|update|run\s|execute|kya\s+hai|kaun\s+hai|kitna|kitne|latest|news|'
+        r'price|research|download|dikhao|bata\s*do|search|lagao|assign|kaam)\b', msg_l)
+    if len(msg) <= 90 and not _taskish:
+        threading.Thread(target=_god_casual_reply, args=(msg,), daemon=True).start()
+        return {'ok': True, 'msg': msg, 'responders': 1,
+                'note': '💬 Seedha jawab aa raha hai — intent samajh ke!'}
     # u45: SARE agents (3000) = swarm route; warna EK best agent = A-to-Z doer
     if len(msg) >= 6 and any(w in msg_l for w in _COLONY_CALL):
         threading.Thread(target=_god_swarm_reply, args=(msg,), daemon=True).start()
