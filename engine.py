@@ -2945,6 +2945,17 @@ def _pick_swarm_workers(k=8):
     return pick
 
 
+def _looks_meta(f):
+    """u88c: process/meta-description opener = fake answer (e.g. 'Generating five tips...')."""
+    s = str(f or '').strip().lower()
+    if not s or len(s) < 12:
+        return True
+    return bool(re.match(
+        r'^(generating|creating|writing|drafting|preparing|composing|here(?:\'s| is| are)|'
+        r'sure[,!]|okay[,!]|let me|i will|i\'ll|in this (?:response|answer|reply)|'
+        r'below (?:is|are)|the following (?:is|are)|to answer|as requested)', s))
+
+
 def swarm_sandbox(task, n=3, attachments=None, progress=None):
     """🏝️ COLONY MODE: POORA3000-agent colony SCAN → top voices →3 parallel PANELS →
     mature honest merged result. (u40: 'sare3000 combine hokar result de')
@@ -3347,7 +3358,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
         with ThreadPoolExecutor(max_workers=2) as _mpool:      # u57: BEST-OF-2 (self-consistency)
             _cands = list(_mpool.map(_one_merge, (0, 1)))
         def _mscore(f):
-            if not f or _meta_bad(f) or _gib(f):
+            if not f or _meta_bad(f) or _gib(f) or _looks_meta(f):
                 return -1.0
             if re.search(r'\bPanel\s+[A-Z]\s*[:\-]', str(f)):
                 return -1.0
@@ -3378,7 +3389,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                          '\n\nRULE: PEHLI LINE SE HI SEEDHA JAWAB (tips/points/steps) '
                          'shuru karo. "Applying/structuring/creating a response", '
                          '"output constraints" ya kisi bhi tarah ki process-description '
-                         'BILKUL mat likho (woh galat hai). Sirf panel ke points; bahar se '
+                         'BILKUL mat likho (woh galat hai). PEHLI LINE SE HI jawab shuru karo '
+                '(jaise "1. Keyword research...") — "Generating/Here are/Let me" jaisi '
+                'shuruaat BANNED. Sirf panel ke points; bahar se '
                          'koi fact nahi; verify na hua ho toh sach bol do. '
                          '"Panel A:/B:" labels bhi BANNED — seedha jawab, koi structure nahi.'}],
                         max_tokens=520, lane='interactive',
@@ -3388,7 +3401,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                     _mx2.shutdown(wait=False)
             except Exception:
                 final = ''
-            if final and (_meta_bad(final) or _gib(final)):
+            if final and (_meta_bad(final) or _gib(final) or _looks_meta(final)):
                 final = ''
         if final:
             _tw2 = set()
@@ -4391,7 +4404,7 @@ def assistant_reply(text):
         break
     # u86b: transcript-leak sanitize (model ne dict/log dump kiya → ek SAFAI call)
     if final and ("'role'" in final or '"role"' in final or 'TOOL_OUTPUT (' in final
-                  or final.strip().startswith('{')):
+                  or final.strip().startswith('{') or _looks_meta(final)):
         msgs.append({'role': 'user',
                      'content': 'Ab SIRF final answer do — natural Hinglish me1-4 lines, '
                                 'koi JSON/log/dict/TOOL_OUTPUT nahi. Seedha jawab.'})
