@@ -1595,16 +1595,72 @@ TRAIN_PROMPTS = {
 }
 
 
+def _trim_code(code):
+    """u72: leading/trailing PROSE ya truncated-line hatao — compile hone tak (bounded scans)."""
+    lines = str(code).splitlines()
+    if not lines:
+        return str(code).strip()
+
+    def ok(src):
+        try:
+            compile(src, '<e>', 'exec')
+            return True
+        except Exception:
+            return False
+
+    src = '\n'.join(lines)
+    if ok(src):
+        return src.strip()
+    n = len(lines)
+    for s in range(min(20, n - 1)):                      # A) leading garbage drop
+        cand = '\n'.join(lines[s:])
+        if ok(cand):
+            return cand.strip()
+    for e in range(n, max(0, n - 21), -1):               # B) trailing garbage / truncation drop
+        cand = '\n'.join(lines[:e])
+        if ok(cand):
+            return cand.strip()
+    for s in range(min(20, n - 1)):                      # C) dono taraf
+        for e in range(n, max(s, n - 21), -1):
+            cand = '\n'.join(lines[s:e])
+            if ok(cand):
+                return cand.strip()
+    return src.strip()
+
+
 def _extract_code(txt):
-    """Solver ke jawab se Python verification code nikaalo (```python ya CODE: block)!"""
+    """Solver ke jawab se Python verification code nikaalo (```python ya CODE: block)!
+    u72: + unclosed-fence (truncation), bare-code fallback, compile-trim (prose/junk)."""
     t = str(txt or '')
-    m = re.search(r'```(?:python)?\s*\n(.+?)```', t, re.S)
-    if m:
-        return m.group(1).strip()
-    m = re.search(r'CODE:\s*\n(.+)', t, re.S)
+    if not t.strip():
+        return None
+    m = re.search(r'```(?:python|py)?[ \t]*\n(.*?)```', t, re.S)   # closed fence (old path)
+    if m and m.group(1).strip():
+        return _trim_code(m.group(1))
+    m = re.search(r'```(?:python|py)?[ \t]*\n(.*)', t, re.S)        # u72: unclosed/truncated fence
+    if m and m.group(1).strip():
+        return _trim_code(m.group(1))
+    m = re.search(r'CODE:\s*\n(.+)', t, re.S)                        # old CODE: path
     if m and ('assert' in m.group(1) or 'print' in m.group(1) or '=' in m.group(1)):
-        return m.group(1).strip()
+        return _trim_code(m.group(1))
+    m = re.search(r'^[ \t]*(?:def |import |from |class |if __name__)', t, re.M)  # u72: bare code
+    if m:
+        return _trim_code(t[m.start():])
     return None
+
+
+def _llm_eval(prompt, tokens):
+    """u72: eval ke liye LLM call + empty-retry (empty = sare provider fail → pehle no_code tha).
+    u72b: dono try bhi empty → circuit-breaker cooldown (60s) ka rest, phir final try."""
+    for _ in range(2):
+        r = str(call_llm(prompt, tokens, lane='interactive')) or ''
+        if r.strip():
+            return r
+    try:
+        time.sleep(62)
+    except Exception:
+        pass
+    return str(call_llm(prompt, tokens, lane='interactive')) or ''
 
 
 def run_verify_code(code, timeout=8):
@@ -2059,15 +2115,16 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
         attempts = []
         reasons = []   # u70 taxonomy: pass | no_code | syntax | runtime | timeout | wrong_output
         for _s in range(samples):
-            raw = str(call_llm(
+            raw = _llm_eval(
                 'Tum COMPETITIVE PROGRAMMER ho. PROBLEM:\n' + str(it.get('question', ''))[:1500] +
                 '\n\nEk COMPLETE Python program likho jo stdin se input padhta hai aur output '
-                'karta hai. SIRF code (```python```). (' + lang_hint() + ')',
-                900, lane='interactive')) or ''
+                'karta hai. BINA kisi explanation/prose ke — SIRF poora program, ` ```python ` '
+                'se shuru karke ` ``` ` par band. (language hint nahi — code universal hai)',
+                900)
             prog = _extract_code(raw)
             if not prog:
                 attempts.append(False)
-                reasons.append('no_code')
+                reasons.append('empty' if not str(raw).strip() else 'no_code')
                 continue
             ok_all = True
             fail_r = 'wrong_output'
@@ -2120,15 +2177,25 @@ def arc_synthesize(task, max_tries=4):
     fb = ''
     for t in range(max_tries):
         prompt = ('Tum ARC-AGI PROGRAM SYNTHESIS expert ho. Ek `def transform(grid):` likho jo '
-                  'har TRAIN example par EXACT output de (100% match = zaroori). (' + lang_hint() + ')\n'
+                  'har TRAIN example par EXACT output de (100% match = zaroori).\n'
                   'TRAIN (input → output): ' + json.dumps([[x.get('input'), x.get('output')] for x in train])[:1800] +
                   ('\nPEHLI TRY FAIL HUI — feedback: ' + fb[:400] if fb else '') +
-                  '\nSIRF python code (```python```) — def transform(grid) naam se.')
-        raw = str(call_llm(prompt, 800, lane='interactive')) or ''
+                  '\nBINA explanation ke: SIRF ` ```python ` block jisme `def transform(grid):` ho — '
+                  'poora function likhkar band karo. (language hint nahi)')
+        raw = _llm_eval(prompt, 800)
+        if not str(raw).strip():
+            fb = 'LLM EMPTY response (sare provider fail)'
+            continue
         code = _extract_code(raw)
         if not code or 'def transform' not in code:
-            fb = 'def transform(grid) missing ya code extract nahi hua'
-            continue
+            m = re.search(r'def transform[\s\S]*', raw)          # u72: direct rescue
+            if m:
+                cand = _trim_code(m.group(0))
+                if 'def transform' in cand:
+                    code = cand
+            if not code or 'def transform' not in code:
+                fb = 'def transform(grid) missing ya code extract nahi hua'
+                continue
         script = ('import json\nTRAIN = ' + train_lit + '\n' + code + """
 def _check():
     for i, (inp, out) in enumerate(TRAIN):
