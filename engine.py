@@ -3226,7 +3226,9 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 f"conversational jawab do (5 points NAHI). Warna ANGLE se5 numbered practical "
                 f"points do — sirf apna best contribution, zero filler. Fact na pata ho toh "
                 f"'pakka nahi pata'. "
-                f"(Hindi/Hinglish professional, RESULT-ONLY)", 420, lane='interactive')) or ''
+                f"(Hindi/Hinglish professional, RESULT-ONLY)", 420, lane='interactive',
+                tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2', 'grex-auto',
+                       'nim-minimax', 'ai-horde-qwen4', 'ai-horde-llama'])) or ''
         except Exception:
             ans = ''
         if _meta_bad(ans) or _gib(ans):
@@ -3281,7 +3283,8 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                      'TASK: ' + str(task) + (pre_res or '') + (att_txt or '') +
                      (('\nCOLONY KB: ' + '; '.join(str(k)[:120] for k in _kb[:6]))
                       if _kb else '')}],
-                    max_tokens=380, lane='interactive').result(timeout=14) or '')[:1200]
+                    max_tokens=380, lane='interactive',
+                    tries=['grex-kimik4', 'grex-dsv4', 'grex-auto']).result(timeout=18) or '')[:1200]
             finally:
                 _fx.shutdown(wait=False)
             if _fb and not _meta_bad(_fb) and not _gib(_fb):
