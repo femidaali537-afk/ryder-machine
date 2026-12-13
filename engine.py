@@ -3554,15 +3554,15 @@ def _god_casual_reply(msg):
         # STEP-2: genuine casual = LLM -> strict sanity -> template fallback
         ans = ''
         try:
-            _intent = ('greeting' if re.search(r'\b(hi|hii+|hello|hey)\b', ml) else
+            _intent = ('greeting' if re.search(r'^\s*\b(hi|hii+|hello|hey|hye|namaste)\b', ml) else
                        'question' if re.search(r'\b(kya|kyun|kyu|kaise|kab|kaun|why|what|how|when)\b', ml) else
-                       'reaction/opinion')
+                       'reaction/opinion/complaint')
             ans = str(call_llm(
                 "Tum colony ke MATURE agent '" + nm + "' ho. USER ka message: '" + str(msg)[:250] + "' "
                 "(intent: " + _intent + "). Intent ke HISAB SE seedha jawab do — Hinglish me1-2 lines, "
                 "logic saaf, normal insaan jaisi baat, bina bakwas/bina drama/bina robotic filler/bina "
                 "technical internal words. Greeting ho toh naturally greet; reaction/opinion ho toh short "
-                "thoughtful response; sawaal ho toh seedha jawab. Jo PUCHA usi pe raho.",
+                "thoughtful response; sawaal ho toh seedha jawab; COMPLAINT/reaction ho toh uspe empathetic mature response — GREETING tabhi karo jab message khud greeting ho. Jo PUCHA usi pe raho.",
                 170, tries=['kilo-lightning', 'ai-horde-llama', 'ai-horde-qwen4', 'ai-horde-qwen38'],
                 lane='interactive')) or '' 
         except Exception:
