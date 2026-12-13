@@ -496,6 +496,8 @@ PROVIDERS = [
     # u78: DIRECT Moonshot key (user ka sk-ms-…) — auth ✓ PAR account zero-balance → recharge tak blocked;
     # key set hote hi auto-activate (key_for env se padhta hai)
     ('kimi-k3-direct', 'https://api.moonshot.ai/v1/chat/completions', 'kimi-k3', 7, None, 'MOONSHOT_KEY'),
+    # u78b: FREE Kimi via NVIDIA NIM (no card,40 RPM free) — kimi-k3.1-pro live on integrate.api.nvidia.com ✓
+    ('nvidia-kimi-k31', 'https://integrate.api.nvidia.com/v1/chat/completions', 'moonshotai/kimi-k3.1-pro', 7, None, 'NVIDIA_KEY'),
 ]
 _llm_rr = [0]
 _llm_last = {}
