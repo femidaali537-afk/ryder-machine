@@ -1851,9 +1851,11 @@ def run_verify_code(code, timeout=8):
 
 
 ENSEMBLE_FAMS = [
-    ['qwen-3-coder-480b', 'cerebras-qwen', 'llm7-qwen'],          # Family A — coder/planner
-    ['gemini-flash', 'openai-fast', 'pollinations-fast'],         # Family B — independent solver
-    ['zai-glm', 'groq-oss120', 'ovh-llama-70b', 'hf-llama'],      # Family C — adversarial lens
+    # u89: LIVE families (purane = dead keys absent!) — grex keyless first
+    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A — frontier-free strong
+    ['grex-dsr2', 'grex-maverick', 'grex-nemo550'],               # B — reasoning diversity
+    ['grex-auto', 'nim-minimax', 'ai-horde-qwen4'],               # C — router+NIM+horde
+    ['grex-glm53', 'grex-dsr2', 'kilo-lightning'],                # D — extra independent vote
 ]
 
 
@@ -2137,6 +2139,9 @@ def _ans_token(s):
     s = str(s or '').strip().lower()
     if not s:
         return ''
+    bx = re.findall(r'\\boxed\{([^}]+)\}', str(s or ''))
+    if bx:
+        return str(bx[-1]).strip().strip('$').replace(' ', '')
     if re.search(r'final jawab do|code section|python verification|instruction|verification script', s):
         return ''
     kw = re.findall(r'(?:answer|option|choice|jawab)\s*(?:is|:|=)\s*\(?([a-d])\)?', s)
@@ -2229,13 +2234,14 @@ def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 
                 out = ''
             raw = out
         else:
-            raw = call_llm(prompt, 600) or ''      # u63: max_tokens 200→600 (LaTeX truncation band)
+            _RAW_TRY = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2', 'grex-auto']
+            raw = call_llm(prompt, 600, tries=_RAW_TRY) or ''   # u89: grex-strong first
             if not str(raw).strip():               # u65: empty → retries (backoff2s,5s) — cooldown battle
                 time.sleep(2)
-                raw = call_llm(prompt, 600) or ''
+                raw = call_llm(prompt, 600, tries=_RAW_TRY) or ''
                 if not str(raw).strip():
                     time.sleep(5)
-                    raw = call_llm(prompt, 600) or ''
+                    raw = call_llm(prompt, 600, tries=_RAW_TRY) or ''
             out = clean_llm(raw) or ''
         ok = ans_eq(ans, out)
         passed += bool(ok)
