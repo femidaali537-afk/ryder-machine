@@ -3925,7 +3925,20 @@ def save_history():
         except Exception as e:
             log_error('save_history', Exception('sha GET fail: ' + str(e)[:60]))
         # 🗜️ GZIP: 37.5MB JSON → ~6MB (GitHub PUT fast + timeout se bachav). Loader backward-compatible!
-        gz = gzip.compress(json.dumps(snap, default=str).encode())
+        # u80h: OOM FIX — streaming gzip (file json.dump) — pehle dumps str37.5MB+encode = +124MB spike → OOM at512
+        import gc as _gc, tempfile as _tf, os as _os
+        _gc.collect()
+        _fd, _pp = _tf.mkstemp(suffix='.json.gz'); _os.close(_fd)
+        try:
+            with gzip.open(_pp, 'wt', encoding='utf-8') as _gf:
+                json.dump(snap, _gf, default=str)
+            with open(_pp, 'rb') as _f:
+                gz = _f.read()
+        finally:
+            try:
+                _os.unlink(_pp)
+            except Exception:
+                pass
         body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(gz).decode(), 'branch': 'chat-history'}
         if sha: body['sha'] = sha
         _sd('putting', len(body.get('content', '')))
