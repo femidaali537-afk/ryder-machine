@@ -2123,7 +2123,7 @@ def llm_keys():
         engine.state['world']['llmKeys'][name] = str(key)[:200]
         return jsonify({'ok': True, 'msg': name + ' ACTIVATED! 🎉'})
     keys = {}
-    for n in ['GROQ_KEY', 'GEMINI_KEY', 'LLM7_KEY', 'HF_KEY', 'SAMBA_KEY', 'COHERE_KEY', 'ZAI_KEY', 'NIM_KEY', 'OR_KEY', 'MISTRAL_KEY', 'CEREBRAS_KEY']:
+    for n in ['GROQ_KEY', 'GEMINI_KEY', 'LLM7_KEY', 'HF_KEY', 'SAMBA_KEY', 'COHERE_KEY', 'ZAI_KEY', 'NIM_KEY', 'OR_KEY', 'MISTRAL_KEY', 'CEREBRAS_KEY', 'MOONSHOT_KEY', 'NVIDIA_KEY']:
         k = engine.state['world'].get('llmKeys', {}).get(n) or os.environ.get(n) or ''
         keys[n] = (k[:6] + '...' + k[-3:] + ' ✅') if k else '— (free key daalo, turant activate!)'
     return jsonify({'keys': keys, 'providers': len(engine.PROVIDERS), 'runtime': 'python 🐍'})
