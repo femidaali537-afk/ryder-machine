@@ -3990,7 +3990,7 @@ def action_loop():
             owner_tick()   # 👑 OWNER (u74): distill/15 · grow/40 — JS cadence
             agents = state['agents']
             if agents:
-                agent = pick(agents[:16]) or agents[0]
+                agent = pick(agents) or agents[0]   # u81: FULL activation — sare3000 agents rotation me (user order)
                 roll = random.random()
                 text = None
                 if roll < 0.32:
@@ -4067,7 +4067,7 @@ def action_loop():
                             soul_goal(agent)
                         # kabhi kabhi dusre agent se rishta banao!
                         if random.random() < 0.08 and len(agents) > 1:
-                            other = pick(agents[:16])
+                            other = pick(agents)   # u81: FULL activation (partner pool = all3000)
                             if other and other['name'] != agent['name']:
                                 soul_relate(agent, other['name'], random.randint(3, 10), 'colony me baat hui')
                         # kabhi kabhi personality evolve karo!
