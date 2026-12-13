@@ -1884,7 +1884,7 @@ def _ensemble_solve(problem, plan, cat='', min_len=15):
             sol = ''
         return {'fi': fi, 'raw': raw, 'code': code, 'ver': ver, 'sol': sol}
     with ThreadPoolExecutor(max_workers=3) as ex:
-        cands = list(ex.map(_one, range(3)))
+        cands = list(ex.map(_one, range(5)))   # u89: k=3→5 stronger majority
     cands = [c for c in cands if c['sol'].strip()] or cands
 
     def _tok(s):
@@ -2168,6 +2168,9 @@ def _eval_ensemble(q, lang=''):
     def _one(fi):
         fam = ENSEMBLE_FAMS[fi % len(ENSEMBLE_FAMS)]
         prompt = ('QUESTION: ' + str(q)[:700] + chr(10) +
+                  'APNA style: ' + ['seedha direct solve', 'algebra/elimination angle se',
+                   'sanity-check + reverse-verify', 'shortcut/trick dhundho',
+                   'step-by-step careful'][fi % 5] + '. ' +
                   'SIRF ek line me final jawab do (' + (lang or lang_hint()) + '). '
                   'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning. '
                   'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
@@ -2188,7 +2191,7 @@ def _eval_ensemble(q, lang=''):
         return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol)}
 
     with ThreadPoolExecutor(max_workers=3) as ex:
-        cands = list(ex.map(_one, range(3)))
+        cands = list(ex.map(_one, range(5)))   # u89: k=3→5 stronger majority
     live = [c for c in cands if str(c['sol']).strip()]
     toks = [c['tok'] for c in live if c['tok']]
     win = Counter(toks).most_common(1)[0][0] if toks else ''
