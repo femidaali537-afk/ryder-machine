@@ -2113,10 +2113,19 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
     passed1 = passed_any = 0
     detail = []
     for it in items:
+        tests = it.get('tests') or []
         try:
-            tests = json.loads(it.get('tests') or '[]')[:3]
+            for _u in range(3):                          # u73: TRIPLE-ENCODED JSON unwrap!
+                if isinstance(tests, str):
+                    tests = json.loads(tests)
+                else:
+                    break
         except Exception:
             tests = []
+        if isinstance(tests, dict):
+            tests = [tests]
+        tests = [tc for tc in (tests if isinstance(tests, list) else [])
+                 if isinstance(tc, dict) and ('input' in tc or 'output' in tc)][:10]  # 230 the,3 chal rahe the (bug)
         if not tests:
             detail.append({'id': str(it.get('id')), 'ok': False, 'note': 'no tests'})
             continue
@@ -2150,9 +2159,13 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
                         ok_all = False
                         fail_r = 'wrong_output'
                         break
+                except subprocess.TimeoutExpired:
+                    ok_all = False
+                    fail_r = 'timeout'                         # u70: SIRF asli TLE
+                    break
                 except Exception:
                     ok_all = False
-                    fail_r = 'timeout'                         # u70: TLE alag bucket
+                    fail_r = 'runtime'                         # u73: harness/AttributeError = FAKE timeout NAHI
                     break
             attempts.append(ok_all)
             reasons.append('pass' if ok_all else fail_r)
