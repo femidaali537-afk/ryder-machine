@@ -1860,7 +1860,8 @@ def _llm_eval(prompt, tokens, need_code=False):
         return True
     _TRY = ['grex-dsv4', 'grex-glm53', 'grex-dsr2', 'grex-auto',  # u93: dsv4 CODE-KING first (kimik4 dead-often)
             'grex-kimik4', 'grex-maverick', 'grex-nemo550',        # baaki grex
-            'kilo-supervl', 'kilo-ultra550',                       # u92: kilo-strong (code bhi)
+            'kilo-supervl', 'kilo-ultra550', 'kilo-glm53',        # u92/94: kilo-strong (code bhi)
+            'ovh-qwen397', 'ovh-gptoss20',                         # u94: OVH strong (provider-empty fix)
             'kilo-lightning', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
     for _ in range(2):
         r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
@@ -2573,6 +2574,15 @@ def arc_synthesize(task, max_tries=6):   # u89f:4→6 feedback iterations
                     code = cand
             if not code or 'def transform' not in code:
                 fb = 'def transform(grid) missing ya code extract nahi hua'
+                continue
+        # u94: ECHO-REPAIR — model ne prompt-line hi def banaya
+        # (`def transform(grid) that exactly matches...` = no colon → SyntaxError).
+        if 'def transform(grid):' not in code:
+            _repaired = re.sub(r'def transform\(grid\)(?!\s*:)[^\n]*', 'def transform(grid):', code, count=1)
+            if 'def transform(grid):' in _repaired:
+                code = _repaired
+            else:
+                fb = 'ECHO: def transform(grid): valid line nahi (prompt-parrot)'
                 continue
         script = ('import json\nTRAIN = ' + train_lit + '\n' + code + """
 def _check():
