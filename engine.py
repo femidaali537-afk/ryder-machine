@@ -2231,7 +2231,7 @@ def _eval_ensemble(q, lang=''):
                         r'[\w.\-: ]{0,30}', sol.strip(), re.I):
             sol = ''
         return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol),
-                'strong': (fi % 4) in (0, 1)}   # u89q: fam A/B = strong tier
+                'strong': True}   # u89w: sab7 ke paas apna grex primary = sab strong tier
 
     with ThreadPoolExecutor(max_workers=7) as ex:
         cands = list(ex.map(_one, range(7)))   # u89n: k=5→7 + workers7 (target push)
