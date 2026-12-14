@@ -2288,6 +2288,46 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
     # → OFF (majority + equivalence-vote hi rahe = charter's "majority noise khatam").
     # Charter Rule2 = execution-verify (Python/SymPy) — MC letters ka koi executable
     # verify nahi hota, majority hi verification hai. Flip tabhi wapas jab data ho.
+    # u91: VERIFY ROUND (charter Rule2 — majority divided ho toh top-3 members ko
+    # majority answer verify karwao: confirm ya alternate-solve se challenge).
+    if win and len(classes) > 1:
+        try:
+            _budget_ok = (_ITEM_BUDGET.get('left') is None) or (_ITEM_BUDGET.get('left', 0) > 3)
+        except Exception:
+            _budget_ok = True
+        if _budget_ok:
+            def _verify(fi):
+                try:
+                    fam = list(fams[fi % len(fams)]) if fams else ['kilo-lightning']
+                    vq = (str(q)[:600] + chr(10) +
+                          'PEHLA JAWAB (majority): ' + str(win)[:80] + chr(10) +
+                          'VERIFY: doosre tarike se solve karo. SAHI hai toh SAME jawab do, '
+                          'galat hai toh sahi wala. SIRF final jawab ek line me (' + (lang or lang_hint()) + ').')
+                    return _one(vq, fi, tries=(fam[0],))
+                except Exception:
+                    return None
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                vres = [r for r in ex.map(_verify, (0, 1, 2)) if r]
+            for c in vres:
+                if c.get('tok'):
+                    toks.append((str(c['tok']), 1))
+            if _MC:
+                toks = [(t, w) for (t, w) in toks if str(t).strip().lower() in ('a', 'b', 'c', 'd')]
+            else:
+                toks = [(t, w) for (t, w) in toks if canon_ans(str(t))]
+            classes = []
+            for t, w in toks:
+                ct = canon_ans(str(t))
+                hit = False
+                for c in classes:
+                    if canon_ans(str(c[0])) == ct or sympy_eq(str(c[0]), str(t)):
+                        c[1] += w
+                        hit = True
+                        break
+                if not hit:
+                    classes.append([t, w])
+            if classes:
+                win = max(classes, key=lambda c: c[1])[0]
     _fb = ''
     if not win and live:
         # u89v: MC fallback = pehla LETTER-extractable token — prose/number GARBAGE kabhi NAHI
