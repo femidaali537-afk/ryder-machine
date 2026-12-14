@@ -2199,8 +2199,11 @@ def _eval_ensemble(q, lang=''):
     from collections import Counter
 
     _MC = bool(re.search(r'choices?:|\([a-d]\)\s*:', str(q), re.I))   # u89n
+    _PRIMARIES = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
+                  'grex-maverick', 'grex-nemo550', 'grex-auto']   # u89w:7 models =7×100/day
     def _one(fi):
-        fam = ENSEMBLE_FAMS[fi % len(ENSEMBLE_FAMS)]
+        # u89w QUOTA-SPREAD-2: har member ka APNA grex primary (50 calls/model/run = SAFE)
+        fam = [_PRIMARIES[fi % len(_PRIMARIES)], 'kilo-lightning', 'ai-horde-qwen4']
         _style = '' if fi == 0 else ('APNA style: ' + ['seedha direct solve',
                    'algebra/elimination angle se', 'sanity-check + reverse-verify',
                    'shortcut/trick dhundho', 'step-by-step careful'][fi % 5] + '. ')
