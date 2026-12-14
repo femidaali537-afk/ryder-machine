@@ -1858,9 +1858,9 @@ def _llm_eval(prompt, tokens, need_code=False):
         if need_code and not re.search(r'```|def |import |print\(|=\s|\(\s*\)', str(r)):
             return False   # "Analyzing..." jaisi meta-narration = code NAHI
         return True
-    _TRY = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
-            'grex-maverick', 'grex-nemo550', 'grex-auto',        # u89: grex-strong first
-            'kilo-supervl', 'kilo-ultra550',                     # u92: naye kilo-strong (code bhi)
+    _TRY = ['grex-dsv4', 'grex-glm53', 'grex-dsr2', 'grex-auto',  # u93: dsv4 CODE-KING first (kimik4 dead-often)
+            'grex-kimik4', 'grex-maverick', 'grex-nemo550',        # baaki grex
+            'kilo-supervl', 'kilo-ultra550',                       # u92: kilo-strong (code bhi)
             'kilo-lightning', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
     for _ in range(2):
         r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
