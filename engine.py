@@ -2175,12 +2175,14 @@ def _eval_ensemble(q, lang=''):
     from concurrent.futures import ThreadPoolExecutor
     from collections import Counter
 
+    _MC = bool(re.search(r'choices?:|\([a-d]\)\s*:', str(q), re.I))   # u89n
     def _one(fi):
         fam = ENSEMBLE_FAMS[fi % len(ENSEMBLE_FAMS)]
-        prompt = ('QUESTION: ' + str(q)[:700] + chr(10) +
-                  'APNA style: ' + ['seedha direct solve', 'algebra/elimination angle se',
-                   'sanity-check + reverse-verify', 'shortcut/trick dhundho',
-                   'step-by-step careful'][fi % 5] + '. ' +
+        _style = '' if fi == 0 else ('APNA style: ' + ['seedha direct solve',
+                   'algebra/elimination angle se', 'sanity-check + reverse-verify',
+                   'shortcut/trick dhundho', 'step-by-step careful'][fi % 5] + '. ')
+        prompt = ('QUESTION: ' + str(q)[:700] + chr(10) + _style +
+                  ('Options (A)-(D) me se SIRF EK letter (A/B/C/D) hi do. ' if _MC else '') +
                   'SIRF ek line me final jawab do (' + (lang or lang_hint()) + '). '
                   'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning. '
                   'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
@@ -2204,8 +2206,8 @@ def _eval_ensemble(q, lang=''):
             sol = ''
         return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol)}
 
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        cands = list(ex.map(_one, range(5)))   # u89: k=3→5 stronger majority
+    with ThreadPoolExecutor(max_workers=7) as ex:
+        cands = list(ex.map(_one, range(7)))   # u89n: k=5→7 + workers7 (target push)
     live = [c for c in cands if str(c['sol']).strip()]
     toks = [c['tok'] for c in live if c['tok']]
     # u89k (RULE2): EQUIVALENCE-CLASS vote — '1/2' vs '0.5' = EK hi answer (sympy)
