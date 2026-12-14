@@ -1883,8 +1883,9 @@ def run_verify_code(code, timeout=8):
 ENSEMBLE_FAMS = [
     # u89p: QUOTA-SMART diversification — grex IP-limit(100/day) root-cause ke baad:
     # strong non-grex wapas (kilo/horde) = quota-resilient + stall-proof votes
-    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A — grex strong
-    ['grex-dsr2', 'grex-maverick', 'grex-nemo550'],               # B — grex reasoning
+    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A — top pool
+    ['grex-kimik4', 'grex-glm53', 'grex-dsv4'],                   # B — SAME top pool (angle-diversity,
+                                                                   #     model-quality match raw = Rule1)
     ['ai-horde-qwen4', 'kilo-lightning', 'grex-glm53'],           # C — NON-GREX primary
     ['kilo-lightning', 'ai-horde-qwen3-80b', 'nim-minimax'],       # D — fully non-grex
 ]
