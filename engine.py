@@ -2258,7 +2258,7 @@ def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 
         ok = ans_eq(ans, out)
         passed += bool(ok)
         detail.append(dict({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)},
-                           **({} if ok else {'raw': str(raw)[:140]})))
+                           **({} if ok else {'raw': str(raw)[:140], 'ans': ans[:60]})))  # u89i: fail = truth dikhao (diagnostic)
         time.sleep(0.15)   # u61 pacing — rapid-fire = circuit-breaker cooldown = bogus zeros
     score = round(100.0 * passed / len(items))
     _key = bench_id if track == 'raw' else bench_id + '_system'
