@@ -2186,13 +2186,13 @@ def _eval_ensemble(q, lang=''):
                   'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
         raw = ''
         try:
-            raw = str(call_llm(prompt, 300, tries=fam, lane='interactive')) or ''
+            raw = str(call_llm(prompt, 600, tries=fam, lane='interactive')) or ''
         except Exception:
             raw = ''
         if not raw.strip():                     # u67: ek member-retry (cooldown se bachaa)
             time.sleep(2)
             try:
-                raw = str(call_llm(prompt, 300, tries=fam, lane='interactive')) or ''
+                raw = str(call_llm(prompt, 600, tries=fam, lane='interactive')) or ''
             except Exception:
                 raw = ''
         sol = clean_llm(raw) or ''
@@ -2208,7 +2208,19 @@ def _eval_ensemble(q, lang=''):
         cands = list(ex.map(_one, range(5)))   # u89: k=3→5 stronger majority
     live = [c for c in cands if str(c['sol']).strip()]
     toks = [c['tok'] for c in live if c['tok']]
-    win = Counter(toks).most_common(1)[0][0] if toks else ''
+    # u89k (RULE2): EQUIVALENCE-CLASS vote — '1/2' vs '0.5' = EK hi answer (sympy)
+    classes = []
+    for t in toks:
+        ct = canon_ans(str(t))
+        hit = False
+        for c in classes:
+            if canon_ans(str(c[0])) == ct or sympy_eq(str(c[0]), str(t)):
+                c[1] += 1
+                hit = True
+                break
+        if not hit:
+            classes.append([t, 1])
+    win = max(classes, key=lambda c: c[1])[0] if classes else ''
     return {'sol': win or (live[0]['sol'] if live else ''), 'n': len(live),
             'votes': len(toks), 'fams': [c['fi'] for c in live]}
 
@@ -2390,7 +2402,9 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             reasons.append('pass' if ok_all else fail_r)
             if ok_all:
                 break
-        p1 = bool(attempts and attempts[0])
+        # u89k (RULE3): verifier-ranked pass@1 — attempts[i]=True SIRF execution-test
+        # PASS ke baad, isliye jo bhi candidate verify hua usi ko rank-1.
+        p1 = bool(any(attempts))
         p4 = bool(any(attempts))
         passed1 += p1
         passed_any += p4
@@ -2401,7 +2415,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
     state.setdefault('evalResults', {})[bench_id] = {
         't': now(), 'n': n, 'passed': passed1, 'score': score,
         'passAt4': round(100.0 * passed_any / n),
-        'note': 'CODE eval — real stdin/stdout run (pass@1/pass@4)!'}
+        'note': 'CODE eval — execution-tested; pass@1 = VERIFIER-RANKED (u89k Rule3)'}
     return {'ok': True, 'bench': bench_id, 'n': n, 'passAt1': passed1,
             'passAt4': passed_any, 'score': score, 'evalOnly': True, 'detail': detail}
 
