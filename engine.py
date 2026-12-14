@@ -2314,13 +2314,13 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
         attempts = []
         reasons = []   # u70 taxonomy: pass | no_code | syntax | runtime | timeout | wrong_output
         for _s in range(samples):
-            raw = _llm_eval(
+            prompt = (
                 'Tum COMPETITIVE PROGRAMMER ho. PROBLEM:\n' + str(it.get('question', ''))[:1500] +
                 '\n\nEk COMPLETE Python program likho jo stdin se input padhta hai aur output '
                 'karta hai. BINA kisi explanation/prose ke — SIRF poora program, ` ```python ` '
                 'se shuru karke ` ``` ` par band. Program HAR test-case ke baad EXIT kare — '
-                'infinite loop me mat jao. (language hint nahi — code universal hai)',
-                900, need_code=True)
+                'infinite loop me mat jao. (language hint nahi — code universal hai)')
+            raw = _llm_eval(prompt, 900, need_code=True)
             prog = _extract_code(raw)
             if not prog:
                 attempts.append(False)
