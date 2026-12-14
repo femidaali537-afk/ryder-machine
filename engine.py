@@ -1882,8 +1882,9 @@ def run_verify_code(code, timeout=8):
 ENSEMBLE_FAMS = [
     # u89p: QUOTA-SMART diversification — grex IP-limit(100/day) root-cause ke baad:
     # strong non-grex wapas (kilo/horde) = quota-resilient + stall-proof votes
-    ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'kilo-lightning', 'ai-horde-qwen4'],   # A + non-grex tail
-    ['grex-kimik4', 'grex-glm53', 'grex-dsv4', 'ai-horde-qwen4', 'kilo-lightning'],   # B + tail
+    # u89v QUOTA-SPREAD: har strong member ALAG primary (per-model100/day = ~50/run each = SAFE)
+    ['grex-kimik4', 'kilo-lightning', 'ai-horde-qwen4'],          # A — primary kimik4
+    ['grex-dsv4', 'ai-horde-qwen4', 'kilo-lightning'],            # B — primary dsv4 (spread!)
     ['ai-horde-qwen4', 'kilo-lightning', 'grex-glm53'],           # C — NON-GREX primary
     ['kilo-lightning', 'ai-horde-qwen3-80b', 'nim-minimax'],       # D — fully non-grex
 ]
@@ -2260,7 +2261,18 @@ def _eval_ensemble(q, lang=''):
     # → OFF (majority + equivalence-vote hi rahe = charter's "majority noise khatam").
     # Charter Rule2 = execution-verify (Python/SymPy) — MC letters ka koi executable
     # verify nahi hota, majority hi verification hai. Flip tabhi wapas jab data ho.
-    return {'sol': win or (live[0]['sol'] if live else ''), 'n': len(live),
+    _fb = ''
+    if not win and live:
+        # u89v: MC fallback = pehla LETTER-extractable token — prose/number GARBAGE kabhi NAHI
+        if _MC:
+            for c in live:
+                _t = str(_ans_token(str(c['sol']))).strip().lower()
+                if _t in ('a', 'b', 'c', 'd'):
+                    _fb = _t
+                    break
+        else:
+            _fb = str(live[0]['sol'])
+    return {'sol': win or _fb, 'n': len(live),
             'votes': len(toks), 'fams': [c['fi'] for c in live]}
 
 
