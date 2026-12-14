@@ -2237,7 +2237,7 @@ def _eval_ensemble(q, lang=''):
             'votes': len(toks), 'fams': [c['fi'] for c in live]}
 
 
-def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 'system' M2 ensemble
+def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_items=subset (fast A/B)
     """EVAL-ONLY: held-out items par score. Ye items kabhi training me use NAHI hote
     (practice questions alag hain) — isliye score = honest held-out signal!"""
     track = 'system' if str(track).lower().startswith('sys') else 'raw'
@@ -2261,6 +2261,8 @@ def eval_run(bench_id, track='raw'):   # u64 #3 dual-track: 'raw' single-call | 
     if not items:
         return {'ok': False, 'err': 'eval set khali hai'}
     items = items[:50]
+    if n_items and int(n_items) > 0:
+        items = items[:int(n_items)]   # u89r: subset runs = stable-window A/B
     passed = 0
     detail = []
     for it in items:
