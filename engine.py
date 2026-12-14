@@ -2348,6 +2348,38 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
                     ok_all = False
                     fail_r = 'runtime'                         # u73: harness/AttributeError = FAKE timeout NAHI
                     break
+            # u89g: FEEDBACK LOOP (ARC-style) — fail hua toh reason dekar EK fix attempt
+            if not ok_all:
+                raw = _llm_eval(
+                    prompt + chr(10) + chr(10) + 'TUMHARA PURANA PROGRAM ' + fail_r +
+                    ' hua. Usko THEEK karke poora program dobara do. '
+                    'Pehla version repeat mat karo, bug fix karo.',
+                    900, need_code=True)
+                prog2 = _extract_code(raw) if str(raw).strip() else ''
+                if prog2:
+                    ok_all = True
+                    fail_r = 'wrong_output'
+                    for tc in tests:
+                        try:
+                            p2 = subprocess.run(['python3', '-c', str(prog2)[:6000]],
+                                                input=str(tc.get('input', '')),
+                                                capture_output=True, text=True, timeout=6)
+                            if p2.returncode != 0:
+                                ok_all = False
+                                fail_r = 'syntax' if 'SyntaxError' in (p2.stderr or '') else 'runtime'
+                                break
+                            if (p2.stdout or '').strip() != str(tc.get('output', '')).strip():
+                                ok_all = False
+                                fail_r = 'wrong_output'
+                                break
+                        except subprocess.TimeoutExpired:
+                            ok_all = False
+                            fail_r = 'timeout'
+                            break
+                        except Exception:
+                            ok_all = False
+                            fail_r = 'runtime'
+                            break
             attempts.append(ok_all)
             reasons.append('pass' if ok_all else fail_r)
             if ok_all:
