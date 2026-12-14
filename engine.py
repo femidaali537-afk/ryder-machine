@@ -2250,25 +2250,26 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
     # grex quota-dead = weak fallback = liveness (score cap dikhega honestly)
     strong_live = [c for c in live if c.get('strong')]
     vote_pool = strong_live if strong_live else live
-    toks = [c['tok'] for c in vote_pool if c['tok']]
+    # u89z: member0 (raw-anchor) WEIGHT=3, baaki=1 — solo baseline strong + swarm correction
+    toks = [(c['tok'], (3 if c['fi'] == 0 else 1)) for c in vote_pool if c['tok']]
     # u89s PHASE2 DETERMINISTIC GATE (bina LLM, pehle vote): MC = sirf A-D letter;
     # MATH = non-empty canonical (narration/garbage tokens OUT). Blind-generation ✓ pehle se.
     if _MC:
-        toks = [t for t in toks if str(t).strip().lower() in ('a', 'b', 'c', 'd')]
+        toks = [(t, w) for (t, w) in toks if str(t).strip().lower() in ('a', 'b', 'c', 'd')]
     else:
-        toks = [t for t in toks if canon_ans(str(t))]
+        toks = [(t, w) for (t, w) in toks if canon_ans(str(t))]
     # u89k (RULE2): EQUIVALENCE-CLASS vote — '1/2' vs '0.5' = EK hi answer (sympy)
     classes = []
-    for t in toks:
+    for t, w in toks:
         ct = canon_ans(str(t))
         hit = False
         for c in classes:
             if canon_ans(str(c[0])) == ct or sympy_eq(str(c[0]), str(t)):
-                c[1] += 1
+                c[1] += w
                 hit = True
                 break
         if not hit:
-            classes.append([t, 1])
+            classes.append([t, w])
     win = max(classes, key=lambda c: c[1])[0] if classes else ''
     # u89o: critic yes/no FLIP = EMPIRICALLY HARMFUL (MATH34→20, GPQA22→18 correlation)
     # → OFF (majority + equivalence-vote hi rahe = charter's "majority noise khatam").
