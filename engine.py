@@ -1860,13 +1860,14 @@ def _llm_eval(prompt, tokens, need_code=False):
         return True
     _TRY = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
             'grex-maverick', 'grex-nemo550', 'grex-auto',        # u89: grex-strong first
-            'kilo-lightning', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']  # u89h: grex-stall FALLBACK (free, aaj live)
+            'kilo-supervl', 'kilo-ultra550',                     # u92: naye kilo-strong (code bhi)
+            'kilo-lightning', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
     for _ in range(2):
         r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
         if _valid(r):
             return r
     try:
-        time.sleep(62)
+        time.sleep(15)   # u92:62→15s — ARC run ko ghanton me na gire (invalid-retry fast)
     except Exception:
         pass
     r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
