@@ -2368,7 +2368,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             'passAt4': passed_any, 'score': score, 'evalOnly': True, 'detail': detail}
 
 
-def arc_synthesize(task, max_tries=4):
+def arc_synthesize(task, max_tries=6):   # u89f:4→6 feedback iterations
     """🧩 ARC PROGRAM SYNTHESIS (roadmap #3): def transform(grid) — train pairs par100%
     match NAHI toh test output kabhi submit nahi. Feedback loop ke saath retry."""
     state.setdefault('world', {})
@@ -2440,6 +2440,8 @@ def eval_arcagi2(n_tasks=8):
         except Exception:
             continue
         r = arc_synthesize(task)
+        if not r.get('ok'):
+            r = arc_synthesize(task)   # u89f: independent SECOND attempt (pass@2 effect)
         if not r.get('ok'):
             detail.append({'id': fn[:12], 'ok': False, 'stage': 'train_gate_fail',
                            'tries': r.get('tries'), 'fb': str(r.get('fb') or '')[:90]})
