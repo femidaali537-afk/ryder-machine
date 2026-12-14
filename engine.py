@@ -607,7 +607,12 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
                                       + (time.time() - t1) * 1000 * 0.3)
                 except Exception:
                     pass
-                if st['consec'] >= 3:
+                if isinstance(e, (requests.exceptions.Timeout,
+                                  requests.exceptions.ConnectionError)):
+                    # u89j: network-timeout = STALL signal → IMMEDIATE cool (fast failover, no30s waste)
+                    st['coolUntil'] = time.time() + 120
+                    st['lastErr'] = str(e)[:60]
+                elif st['consec'] >= 3:
                     st['coolUntil'] = time.time() + 60      # circuit OPEN - 60s rest
                     st['lastErr'] = str(e)[:60]
                 return None
