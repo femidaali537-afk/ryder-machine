@@ -2212,11 +2212,16 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
         _style = '' if fi == 0 else ('APNA style: ' + ['seedha direct solve',
                    'algebra/elimination angle se', 'sanity-check + reverse-verify',
                    'shortcut/trick dhundho', 'step-by-step careful'][fi % 5] + '. ')
-        prompt = ('QUESTION: ' + str(q)[:700] + chr(10) + _style +
-                  ('Options (A)-(D) me se SIRF EK letter (A/B/C/D) hi do. ' if _MC else '') +
-                  'SIRF ek line me final jawab do (' + (lang or lang_hint()) + '). '
-                  'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning. '
-                  'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
+        if fi == 0:
+            # u89y: member0 = EXACT RAW prompt (same-condition solo baseline INSIDE vote)
+            prompt = ('SAWAL: ' + str(q)[:600] + '\nSIRF final jawab do (short, no explanation). '
+                      '(' + (lang or lang_hint()) + ')')
+        else:
+            prompt = ('QUESTION: ' + str(q)[:700] + chr(10) + _style +
+                      ('Options (A)-(D) me se SIRF EK letter (A/B/C/D) hi do. ' if _MC else '') +
+                      'SIRF ek line me final jawab do (' + (lang or lang_hint()) + '). '
+                      'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning. '
+                      'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
         raw = ''
         try:
             raw = str(call_llm(prompt, 600, tries=fam, lane='interactive')) or ''
