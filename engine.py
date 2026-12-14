@@ -2251,7 +2251,7 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
     strong_live = [c for c in live if c.get('strong')]
     vote_pool = strong_live if strong_live else live
     # u89z: member0 (raw-anchor) WEIGHT=3, baaki=1 — solo baseline strong + swarm correction
-    toks = [(c['tok'], (3 if c['fi'] == 0 else 1)) for c in vote_pool if c['tok']]
+    toks = [(c['tok'], (2 if c['fi'] == 0 else 1)) for c in vote_pool if c['tok']]  # u89z2: w3→2 (tie-bias fix)
     # u89s PHASE2 DETERMINISTIC GATE (bina LLM, pehle vote): MC = sirf A-D letter;
     # MATH = non-empty canonical (narration/garbage tokens OUT). Blind-generation ✓ pehle se.
     if _MC:
