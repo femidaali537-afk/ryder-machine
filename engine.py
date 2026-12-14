@@ -2217,7 +2217,9 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
                       'grex-maverick', 'grex-nemo550', 'grex-auto']   # u89w:7-spread
     def _one(fi):
         # u89w QUOTA-SPREAD-2: har member ka APNA grex primary (50 calls/model/run = SAFE)
-        fam = [_PRIMARIES[fi % len(_PRIMARIES)], 'kilo-lightning', 'ai-horde-qwen4']
+        fam = [_PRIMARIES[fi % len(_PRIMARIES)],
+               ['kilo-supervl', 'kilo-lightning', 'kilo-ultra550', 'kilo-solar'][fi % 4],  # u91: naye kilo-strong tails
+               'ai-horde-qwen4']
         _style = '' if fi == 0 else ('APNA style: ' + ['seedha direct solve',
                    'algebra/elimination angle se', 'sanity-check + reverse-verify',
                    'shortcut/trick dhundho', 'step-by-step careful'][fi % 5] + '. ')
@@ -2229,17 +2231,19 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
             prompt = ('QUESTION: ' + str(q)[:700] + chr(10) + _style +
                       ('Options (A)-(D) me se SIRF EK letter (A/B/C/D) hi do. ' if _MC else '') +
                       'SIRF ek line me final jawab do (' + (lang or lang_hint()) + '). '
-                      'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning. '
+                      'Pehli line = jawab (letter ya number/fraction), phir max 1 line reasoning'
+                      + (' (MATH: answer ke baad1-line sanity-check — sign/units/size theek?)' if (strong and not _MC) else '') + '. '
                       'Instruction repeat karna, CODE ya verification script likhna MANA hai.')
+        _mt = 1000 if (strong and not _MC) else 600   # u91: MATH = lambi complete solution
         raw = ''
         try:
-            raw = str(call_llm(prompt, 600, tries=fam, lane='interactive')) or ''
+            raw = str(call_llm(prompt, _mt, tries=fam, lane='interactive')) or ''
         except Exception:
             raw = ''
         if not raw.strip():                     # u67: ek member-retry (cooldown se bachaa)
             time.sleep(2)
             try:
-                raw = str(call_llm(prompt, 600, tries=fam, lane='interactive')) or ''
+                raw = str(call_llm(prompt, _mt, tries=fam, lane='interactive')) or ''
             except Exception:
                 raw = ''
         sol = clean_llm(raw) or ''
