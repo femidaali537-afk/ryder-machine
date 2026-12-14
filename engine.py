@@ -2205,12 +2205,17 @@ def _eval_ensemble(q, lang=''):
         if re.fullmatch(r'(glm|deepseek|kimi|llama|qwen|nemotron|gemma|mistral|ernie)'
                         r'[\w.\-: ]{0,30}', sol.strip(), re.I):
             sol = ''
-        return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol)}
+        return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol),
+                'strong': (fi % 4) in (0, 1)}   # u89q: fam A/B = strong tier
 
     with ThreadPoolExecutor(max_workers=7) as ex:
         cands = list(ex.map(_one, range(7)))   # u89n: k=5→7 + workers7 (target push)
     live = [c for c in cands if str(c['sol']).strip()]
-    toks = [c['tok'] for c in live if c['tok']]
+    # u89q: STRONG-TIER voting — grex alive = sirf strong votes (weak pollution OUT);
+    # grex quota-dead = weak fallback = liveness (score cap dikhega honestly)
+    strong_live = [c for c in live if c.get('strong')]
+    vote_pool = strong_live if strong_live else live
+    toks = [c['tok'] for c in vote_pool if c['tok']]
     # u89k (RULE2): EQUIVALENCE-CLASS vote — '1/2' vs '0.5' = EK hi answer (sympy)
     classes = []
     for t in toks:
