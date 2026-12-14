@@ -1859,11 +1859,12 @@ def run_verify_code(code, timeout=8):
 
 
 ENSEMBLE_FAMS = [
-    # u89b: TOP-grex-only (weak members = vote pollution — auto/nim/horde/kilo OUT)
-    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A
-    ['grex-dsr2', 'grex-maverick', 'grex-nemo550'],               # B — reasoning diversity
-    ['grex-glm53', 'grex-dsr2', 'grex-kimik4'],                   # C — strong re-vote
-    ['grex-dsv4', 'grex-maverick', 'grex-kimik4'],                # D — strong re-vote
+    # u89p: QUOTA-SMART diversification — grex IP-limit(100/day) root-cause ke baad:
+    # strong non-grex wapas (kilo/horde) = quota-resilient + stall-proof votes
+    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A — grex strong
+    ['grex-dsr2', 'grex-maverick', 'grex-nemo550'],               # B — grex reasoning
+    ['ai-horde-qwen4', 'kilo-lightning', 'grex-glm53'],           # C — NON-GREX primary
+    ['kilo-lightning', 'ai-horde-qwen3-80b', 'nim-minimax'],       # D — fully non-grex
 ]
 
 
