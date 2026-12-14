@@ -1884,7 +1884,7 @@ ENSEMBLE_FAMS = [
     # strong non-grex wapas (kilo/horde) = quota-resilient + stall-proof votes
     # u89v QUOTA-SPREAD: har strong member ALAG primary (per-model100/day = ~50/run each = SAFE)
     ['grex-kimik4', 'kilo-lightning', 'ai-horde-qwen4'],          # A — primary kimik4
-    ['grex-dsv4', 'ai-horde-qwen4', 'kilo-lightning'],            # B — primary dsv4 (spread!)
+    ['grex-maverick', 'ai-horde-qwen4', 'kilo-lightning'],         # B — primary maverick (aaj ALIVE; spread)
     ['ai-horde-qwen4', 'kilo-lightning', 'grex-glm53'],           # C — NON-GREX primary
     ['kilo-lightning', 'ai-horde-qwen3-80b', 'nim-minimax'],       # D — fully non-grex
 ]
