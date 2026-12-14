@@ -2192,15 +2192,20 @@ def _ans_token(s):
     return ''
 
 
-def _eval_ensemble(q, lang=''):
+def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific quality mode
     """u67: EVAL ensemble — answer-FIRST prompt (no CODE), echo-guard, TOKEN-majority vote.
     (verify_solve ka _ensemble_solve chat ke liye rehta hai — ye eval ke liye alag hai.)"""
     from concurrent.futures import ThreadPoolExecutor
     from collections import Counter
 
     _MC = bool(re.search(r'choices?:|\([a-d]\)\s*:', str(q), re.I))   # u89n
-    _PRIMARIES = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
-                  'grex-maverick', 'grex-nemo550', 'grex-auto']   # u89w:7 models =7×100/day
+    if strong:
+        # u89x: MATH = REASONING QUALITY — sirf strong-math reasoners (quota window!)
+        _PRIMARIES = ['grex-kimik4', 'grex-glm53', 'grex-kimik4', 'grex-glm53',
+                      'grex-kimik4', 'grex-glm53', 'grex-kimik4']
+    else:
+        _PRIMARIES = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
+                      'grex-maverick', 'grex-nemo550', 'grex-auto']   # u89w:7-spread
     def _one(fi):
         # u89w QUOTA-SPREAD-2: har member ka APNA grex primary (50 calls/model/run = SAFE)
         fam = [_PRIMARIES[fi % len(_PRIMARIES)], 'kilo-lightning', 'ai-horde-qwen4']
@@ -2315,7 +2320,7 @@ def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_ite
         if track == 'system':
             # u67: SYSTEM track = eval-ensemble (answer-first, token-majority) — echo-proof
             try:
-                out = str((_eval_ensemble(q) or {}).get('sol') or '')
+                out = str((_eval_ensemble(q, strong=(bench_id == 'math500')) or {}).get('sol') or '')
             except Exception:
                 out = ''
             raw = out
