@@ -1848,7 +1848,7 @@ def run_verify_code(code, timeout=8):
     if not code:
         return {'ran': False, 'ok': False, 'out': ''}
     try:
-        p = subprocess.run(['python3', '-c', str(code)[:4000]],
+        p = subprocess.run(['python3', '-c', str(code)[:16000]],
                            capture_output=True, text=True, timeout=timeout)
         out = ((p.stdout or '') + (p.stderr or ''))[:500]
         return {'ran': True, 'ok': p.returncode == 0, 'out': out}
@@ -2347,7 +2347,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             fail_r = 'wrong_output'
             for tc in tests:
                 try:
-                    p = subprocess.run(['python3', '-c', str(prog)[:6000]],
+                    p = subprocess.run(['python3', '-c', str(prog)[:16000]],
                                        input=str(tc.get('input', '')),
                                        capture_output=True, text=True, timeout=6)
                     if p.returncode != 0:                     # u70: pehle sab wrong_output tha!
@@ -2502,7 +2502,7 @@ def eval_arcagi2(n_tasks=8):
         try:
             script = ('import json\nGRID = ' + repr(test.get('input')) + '\n' + str(r['code']) +
                       '\nprint(json.dumps(transform([row[:] for row in GRID])))')
-            p = subprocess.run(['python3', '-c', str(script)[:6000]],
+            p = subprocess.run(['python3', '-c', str(script)[:16000]],
                                capture_output=True, text=True, timeout=6)
             got = (p.stdout or '').strip()
             want = json.dumps(test.get('output'))
