@@ -593,10 +593,9 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
                 st['dayKey'] = _dk
                 st['dayN'] = 0
             st['dayN'] = int(st.get('dayN', 0) or 0) + 1
-            if 'grex' in name and st['dayN'] >= 85:     # grex observed100/day →85% cap
-                st['coolUntil'] = time.time() + 86400   # instant cooldown = stall-bomb IMPOSSIBLE
-                st['lastErr'] = 'daily-cap85 hit'
-                return None
+            # u89u: dayN-guess CAP REMOVED (proven harmful — grex alive tha par mera
+            # counter ne khud ko lock kiya). Ground truth = ACTUAL limit-error (neeche)
+            # + timeout-cool (u89j) = enough. dayN = observation only.
             try:
                 r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
                                   headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
@@ -1883,9 +1882,8 @@ def run_verify_code(code, timeout=8):
 ENSEMBLE_FAMS = [
     # u89p: QUOTA-SMART diversification — grex IP-limit(100/day) root-cause ke baad:
     # strong non-grex wapas (kilo/horde) = quota-resilient + stall-proof votes
-    ['grex-kimik4', 'grex-dsv4', 'grex-glm53'],                   # A — top pool
-    ['grex-kimik4', 'grex-glm53', 'grex-dsv4'],                   # B — SAME top pool (angle-diversity,
-                                                                   #     model-quality match raw = Rule1)
+    ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'kilo-lightning', 'ai-horde-qwen4'],   # A + non-grex tail
+    ['grex-kimik4', 'grex-glm53', 'grex-dsv4', 'ai-horde-qwen4', 'kilo-lightning'],   # B + tail
     ['ai-horde-qwen4', 'kilo-lightning', 'grex-glm53'],           # C — NON-GREX primary
     ['kilo-lightning', 'ai-horde-qwen3-80b', 'nim-minimax'],       # D — fully non-grex
 ]
