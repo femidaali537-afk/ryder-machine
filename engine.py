@@ -485,6 +485,15 @@ PROVIDERS = [
     ('kilo-auto', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'kilo-auto/free', 16, None, None),
     ('kilo-lightning', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'nvidia/nemotron-3.5-lightning:free', 18, None, None),
     ('kilo-muse', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'meta/muse-ember-1.1:free', 30, None, None),
+    # u90: NAYI free strong keyless (aaj tested — search se landscape + live curl verify)
+    ('kilo-glm53', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'z-ai/glm-5.3:free', 45, None, None),        # upstream429-prone → generous gap
+            ('kilo-ultra550', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'nvidia/nemotron-3-ultra-550b-a55b:free', 28, None, None),
+    ('kilo-supervl', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'nvidia/nemotron-3.5-super-vl:free', 28, None, None),
+    ('kilo-solar', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'upstage/solar-mini-4-5-free', 28, None, None),
+    ('ovh-qwen397', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Qwen3.5-397B-A17B', 60, None, None),  # STRONG397B,2RPM/IP
+    ('ovh-gptoss20', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'gpt-oss-20b', 60, None, None),
+    ('ovh-mistral', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Mistral-Small-3.2-24B-Instruct-2506', 60, None, None),
+    ('ovh-qwen36', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'qwen3.6-35b-a3b', 60, None, None),
     # free-tier (envKey → auto-activate jab key aaye!)
     ('groq-oss120', 'https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-120b', 8, None, 'GROQ_KEY'),
     ('gemini-flash', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'gemini-2.5-flash', 9, None, 'GEMINI_KEY'),
@@ -1883,10 +1892,10 @@ ENSEMBLE_FAMS = [
     # u89p: QUOTA-SMART diversification — grex IP-limit(100/day) root-cause ke baad:
     # strong non-grex wapas (kilo/horde) = quota-resilient + stall-proof votes
     # u89v QUOTA-SPREAD: har strong member ALAG primary (per-model100/day = ~50/run each = SAFE)
-    ['grex-kimik4', 'kilo-lightning', 'ai-horde-qwen4'],          # A — primary kimik4
-    ['grex-maverick', 'ai-horde-qwen4', 'kilo-lightning'],         # B — primary maverick (aaj ALIVE; spread)
-    ['ai-horde-qwen4', 'kilo-lightning', 'grex-glm53'],           # C — NON-GREX primary
-    ['kilo-lightning', 'ai-horde-qwen3-80b', 'nim-minimax'],       # D — fully non-grex
+    ['grex-kimik4', 'kilo-supervl', 'kilo-lightning', 'ai-horde-qwen4'],   # A — kimik4 + naye kilo-strong
+    ['grex-dsv4', 'kilo-ultra550', 'ai-horde-qwen4', 'kilo-lightning'],    # B — dsv4 + kilo-ultra550
+    ['ai-horde-qwen4', 'kilo-supervl', 'grex-glm53', 'kilo-lightning'],    # C — NON-GREX primary + spread
+    ['kilo-lightning', 'kilo-solar', 'ai-horde-qwen3-80b', 'nim-minimax'], # D — fully non-grex (naye kilo)
 ]
 
 
