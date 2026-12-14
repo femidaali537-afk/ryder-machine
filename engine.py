@@ -2221,6 +2221,17 @@ def _eval_ensemble(q, lang=''):
         if not hit:
             classes.append([t, 1])
     win = max(classes, key=lambda c: c[1])[0] if classes else ''
+    # u89m (RULE2 critic-pass): winner ko EK verification call — galat toh runner-up
+    if win and len(classes) >= 1:
+        try:
+            prompt_v = ('SAWAL: ' + str(q)[:700] + chr(10) +
+                        'Kya ye final jawab SAHI hai? ' + str(win)[:120] + chr(10) +
+                        'SIRF "haan" ya "naa" do — koi explanation nahi.')
+            vr = str(call_llm(prompt_v, 20, lane='interactive') or '').strip().lower()
+            if vr.startswith(('naa', 'nahi', 'no', 'galat')) and len(classes) > 1:
+                win = classes[1][0]   # critic ne reject → runner-up (majority #2)
+        except Exception:
+            pass   # verifier fail → majority hi rehta hai (graceful)
     return {'sol': win or (live[0]['sol'] if live else ''), 'n': len(live),
             'votes': len(toks), 'fams': [c['fi'] for c in live]}
 
