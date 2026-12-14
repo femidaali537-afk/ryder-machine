@@ -524,7 +524,14 @@ _LLM_BG_SEM = threading.BoundedSemaphore(4)   # 🚦 bg LLM calls ≤4 concurren
 _BG_HOUR = {'until': 0, 'n': 0}   # u80: bg hourly cap counter (runaway-burn guard)
 
 
+_ITEM_BUDGET = {'left': None}   # u89s: per-item call cap (None = unlimited; eval sets it)
+
+
 def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
+    if _ITEM_BUDGET.get('left') is not None:
+        if _ITEM_BUDGET['left'] <= 0:
+            return None                    # u89s: task budget KHATAM — koi extra call NAHI
+        _ITEM_BUDGET['left'] -= 1
     """Provider rotation — free backends!
     🛡️ CIRCUIT BREAKER: lagataar 3 fail = 60s cooldown (provider rest pe).
     🚀 LANE: 'interactive' = fastest provider pehle (user chat); 'bg' = rotation.
@@ -580,6 +587,16 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
             if time.time() < float(st.get('coolUntil', 0) or 0): return None   # 🔌 circuit OPEN
             t1 = time.time()
             _seen_hosts.add(_host)
+            # u89s QUOTA LEDGER (Tragedy-of-Commons lock): har provider ka daily counter
+            _dk = time.strftime('%Y-%m-%d', time.gmtime())
+            if st.get('dayKey') != _dk:
+                st['dayKey'] = _dk
+                st['dayN'] = 0
+            st['dayN'] = int(st.get('dayN', 0) or 0) + 1
+            if 'grex' in name and st['dayN'] >= 85:     # grex observed100/day →85% cap
+                st['coolUntil'] = time.time() + 86400   # instant cooldown = stall-bomb IMPOSSIBLE
+                st['lastErr'] = 'daily-cap85 hit'
+                return None
             try:
                 r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
                                   headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
@@ -601,6 +618,11 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
                 st['fail'] += 1
                 st['last'] = str(e)[:60]
                 st['consec'] = int(st.get('consec', 0) or 0) + 1
+                if 'daily' in str(e).lower() and 'limit' in str(e).lower():
+                    # u89s: quota-exhausted response = provider TURANT din-bhar cooldown
+                    st['coolUntil'] = time.time() + 86400
+                    st['lastErr'] = str(e)[:60]
+                    return None
                 # u76c: fail pe bhi msAvg penalize — dead provider turant PEECHE sort ho
                 try:
                     st['msAvg'] = int(float(st.get('msAvg', 1500)) * 0.7
@@ -2216,6 +2238,12 @@ def _eval_ensemble(q, lang=''):
     strong_live = [c for c in live if c.get('strong')]
     vote_pool = strong_live if strong_live else live
     toks = [c['tok'] for c in vote_pool if c['tok']]
+    # u89s PHASE2 DETERMINISTIC GATE (bina LLM, pehle vote): MC = sirf A-D letter;
+    # MATH = non-empty canonical (narration/garbage tokens OUT). Blind-generation ✓ pehle se.
+    if _MC:
+        toks = [t for t in toks if str(t).strip().lower() in ('a', 'b', 'c', 'd')]
+    else:
+        toks = [t for t in toks if canon_ans(str(t))]
     # u89k (RULE2): EQUIVALENCE-CLASS vote — '1/2' vs '0.5' = EK hi answer (sympy)
     classes = []
     for t in toks:
@@ -2266,6 +2294,7 @@ def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_ite
     passed = 0
     detail = []
     for it in items:
+        _ITEM_BUDGET['left'] = 20 if track == 'system' else 4   # u89s: task budget (k7+retries=20 | raw=4)
         q = str(it.get('question', ''))[:600]
         ans = str(it.get('answer', '')).strip()
         prompt = 'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')'
@@ -2290,7 +2319,8 @@ def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_ite
         passed += bool(ok)
         detail.append(dict({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)},
                            **({} if ok else {'raw': str(raw)[:140], 'ans': ans[:60]})))  # u89i: fail = truth dikhao (diagnostic)
-        time.sleep(0.15)   # u61 pacing — rapid-fire = circuit-breaker cooldown = bogus zeros
+        _ITEM_BUDGET['left'] = None        # u89s: item done → budget release
+        time.sleep(0.15)   # u61 pacing
     score = round(100.0 * passed / len(items))
     _key = bench_id if track == 'raw' else bench_id + '_system'
     state.setdefault('evalResults', {})[_key] = {
