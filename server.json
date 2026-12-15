@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.femidaali537-afk/x402-earnings-api",
+  "description": "13 pay-per-call AI endpoints via x402 HTTP402, USDC on Base and Solana",
+  "repository": {
+    "url": "https://github.com/femidaali537-afk/x402-earnings-api",
+    "source": "github",
+    "id": "1268964974"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://x402-earnings-api-cx2o.onrender.com/mcp"
+    }
+  ]
+}
