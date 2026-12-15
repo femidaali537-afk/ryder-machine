@@ -2298,7 +2298,8 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
     # verify nahi hota, majority hi verification hai. Flip tabhi wapas jab data ho.
     # u91: VERIFY ROUND (charter Rule2 — majority divided ho toh top-3 members ko
     # majority answer verify karwao: confirm ya alternate-solve se challenge).
-    if win and len(classes) > 1:
+    _VERIFY_ON = False   # u101: u91-verify A/B = HARM suspect (GPQA32→12); flip jab clean A/B ho
+    if _VERIFY_ON and win and len(classes) > 1:
         try:
             _budget_ok = (_ITEM_BUDGET.get('left') is None) or (_ITEM_BUDGET.get('left', 0) > 3)
         except Exception:
