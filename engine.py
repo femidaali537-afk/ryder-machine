@@ -2544,7 +2544,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             'passAt4': passed_any, 'score': score, 'evalOnly': True, 'detail': detail}
 
 
-def arc_synthesize(task, max_tries=6):   # u89f:4→6 feedback iterations
+def arc_synthesize(task, max_tries=8):   # u95:6→8 (quality push, target50)
     """🧩 ARC PROGRAM SYNTHESIS (roadmap #3): def transform(grid) — train pairs par100%
     match NAHI toh test output kabhi submit nahi. Feedback loop ke saath retry."""
     state.setdefault('world', {})
@@ -2557,10 +2557,11 @@ def arc_synthesize(task, max_tries=6):   # u89f:4→6 feedback iterations
     for t in range(max_tries):
         prompt = ('Tum ARC-AGI PROGRAM SYNTHESIS expert ho. Ek `def transform(grid):` likho jo '
                   'har TRAIN example par EXACT output de (100% match = zaroori).\n'
-                  'TRAIN (input → output): ' + json.dumps([[x.get('input'), x.get('output')] for x in train])[:1800] +
-                  ('\nPEHLI TRY FAIL HUI — feedback: ' + fb[:400] if fb else '') +
-                  '\nBINA explanation ke: SIRF ` ```python ` block jisme `def transform(grid):` ho — '
-                  'poora function likhkar band karo. (language hint nahi)')
+                  'TRAIN (input → output): ' + json.dumps([[x.get('input'), x.get('output')] for x in train])[:3000] +
+                  ('\nPEHLI TRY FAIL HUI — feedback: ' + fb[:500] if fb else '') +
+                  '\nSTEP-A (comment me,1 line): RULE kya hai? (kis element ko kaise badalna hai)\n'
+                  'STEP-B: phir `def transform(grid):` likho jo rule implement kare.\n'
+                  'BINA explanation ke: SIRF ` ```python ` block — poora function likhkar band karo. (language hint nahi)')
         raw = _llm_eval(prompt, 1200, need_code=True)
         if not str(raw).strip():
             fb = 'LLM EMPTY response (sare provider fail)'
