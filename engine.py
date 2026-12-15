@@ -1858,11 +1858,12 @@ def _llm_eval(prompt, tokens, need_code=False):
         if need_code and not re.search(r'```|def |import |print\(|=\s|\(\s*\)', str(r)):
             return False   # "Analyzing..." jaisi meta-narration = code NAHI
         return True
-    _TRY = ['grex-dsv4', 'grex-glm53', 'grex-dsr2', 'grex-auto',  # u93: dsv4 CODE-KING first (kimik4 dead-often)
-            'grex-kimik4', 'grex-maverick', 'grex-nemo550',        # baaki grex
-            'kilo-supervl', 'kilo-ultra550', 'kilo-glm53',        # u92/94: kilo-strong (code bhi)
-            'ovh-qwen397', 'ovh-gptoss20',                         # u94: OVH strong (provider-empty fix)
-            'kilo-lightning', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
+    # u97: INTERLEAVE — grex quota (100/day sliding) run ke BEECH me na khatam ho:
+    # har grex ke baad non-grex (kilo/ovh/horde) = sustained load + quota-spread.
+    _TRY = ['grex-dsv4', 'kilo-supervl', 'grex-glm53', 'ovh-qwen397',
+            'grex-dsr2', 'kilo-ultra550', 'grex-auto', 'ovh-gptoss20',
+            'grex-kimik4', 'kilo-glm53', 'grex-maverick', 'kilo-lightning',
+            'grex-nemo550', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
     for _ in range(2):
         r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
         if _valid(r):
@@ -2559,8 +2560,8 @@ def arc_synthesize(task, max_tries=6):   # u96:8→6 REVERT (50min=quota-burn; u
                   'har TRAIN example par EXACT output de (100% match = zaroori).\n'
                   'TRAIN (input → output): ' + json.dumps([[x.get('input'), x.get('output')] for x in train])[:3000] +
                   ('\nPEHLI TRY FAIL HUI — feedback: ' + fb[:500] if fb else '') +
-                  '\nSTEP-A (comment me,1 line): RULE kya hai? (kis element ko kaise badalna hai)\n'
-                  'STEP-B: phir `def transform(grid):` likho jo rule implement kare.\n'
+                  '\nEK hi ```python ``` block me: pehle comment line me RULE (1 line), '
+                  'phir `def transform(grid):` (rule implement kare). DONO usi block me.\n'
                   'BINA explanation ke: SIRF ` ```python ` block — poora function likhkar band karo. (language hint nahi)')
         raw = _llm_eval(prompt, 1200, need_code=True)
         if not str(raw).strip():
