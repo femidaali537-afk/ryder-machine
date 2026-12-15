@@ -534,6 +534,17 @@ _BG_HOUR = {'until': 0, 'n': 0}   # u80: bg hourly cap counter (runaway-burn gua
 
 
 _ITEM_BUDGET = {'left': None}   # u89s: per-item call cap (None = unlimited; eval sets it)
+_SWARM_EVAL = {'on': False}   # u102: SWARM_EVAL=1 → har system-item me3000-colony vote (weight2)
+
+def _swarm_boot_once():
+    """u102: eval-process me3000-roster activate (server ke bina)."""
+    try:
+        if not state.get('agents'):
+            boot_roster()
+            ensure_masters()
+        return len(state.get('agents') or [])
+    except Exception:
+        return 0
 
 
 def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
@@ -2209,7 +2220,7 @@ def _ans_token(s):
     return ''
 
 
-def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific quality mode
+def _eval_ensemble(q, lang='', strong=False, extra_votes=None):   # u89x + u102: swarm extra votes
     """u67: EVAL ensemble — answer-FIRST prompt (no CODE), echo-guard, TOKEN-majority vote.
     (verify_solve ka _ensemble_solve chat ke liye rehta hai — ye eval ke liye alag hai.)"""
     from concurrent.futures import ThreadPoolExecutor
@@ -2272,7 +2283,10 @@ def _eval_ensemble(q, lang='', strong=False):   # u89x: strong=bench-specific qu
     strong_live = [c for c in live if c.get('strong')]
     vote_pool = strong_live if strong_live else live
     # u89z: member0 (raw-anchor) WEIGHT=3, baaki=1 — solo baseline strong + swarm correction
-    toks = [(c['tok'], (2 if c['fi'] == 0 else 1)) for c in vote_pool if c['tok']]  # u89z2: w3→2 (tie-bias fix)
+    toks = [(c['tok'], (2 if c['fi'] == 0 else 1)) for c in vote_pool if c['tok']]
+    for _t, _w in (extra_votes or []):          # u102: SWARM (3000 colony) collective vote
+        if _t:
+            toks.append((str(_t), int(_w)))  # u89z2: w3→2 (tie-bias fix)
     # u89s PHASE2 DETERMINISTIC GATE (bina LLM, pehle vote): MC = sirf A-D letter;
     # MATH = non-empty canonical (narration/garbage tokens OUT). Blind-generation ✓ pehle se.
     if _MC:
@@ -2387,8 +2401,17 @@ def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_ite
         prompt = 'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')'
         if track == 'system':
             # u67: SYSTEM track = eval-ensemble (answer-first, token-majority) — echo-proof
+            _extra = None
+            if _SWARM_EVAL['on']:
+                try:
+                    _sw = swarm_sandbox(str(it.get('question', ''))[:600], n=3)
+                    _swt = _ans_token(str((_sw or {}).get('final') or ''))
+                    if _swt:
+                        _extra = [(_swt, 2)]   # u102:3000-colony collective = weight2 vote
+                except Exception:
+                    _extra = None
             try:
-                out = str((_eval_ensemble(q, strong=(bench_id == 'math500')) or {}).get('sol') or '')
+                out = str((_eval_ensemble(q, strong=(bench_id == 'math500'), extra_votes=_extra) or {}).get('sol') or '')
             except Exception:
                 out = ''
             raw = out
