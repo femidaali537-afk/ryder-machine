@@ -4499,10 +4499,11 @@ def god_control(msg):
     # u115b: BULK START — turant bada batch (loop ka intezar mat karo)
     if re.search(r'\b(bulk (?:start|badhao|chalao|shuru|bada)|jaldi shuru|bulk badhao do)\b', ml):
         m = bulk_jobs_topup(180)
-        n = bulk_jobs_step(16)
-        return ('Shuru! %d nayi jobs queue me + abhi %d khud chal di (95%% agents). '
+        # u118b: step = THREAD me (stagger 16x2s = 32s — inline HTTP timeout kar raha tha!)
+        threading.Thread(target=bulk_jobs_step, args=(16,), daemon=True).start()
+        return ('Shuru! %d nayi jobs queue me + abhi16 chal di (95%% agents, background me). '
                 'Har 2.5 min aur 16 — 24/7 chalta rahega. Apna 5%% queue dekhne ke liye '
-                'bolo: mere liye kya.' % (m, n))
+                'bolo: mere liye kya.' % m)
     # u115: BULK JOBS status
     if re.search(r'\b(bulk jobs?|jobs? status|kaam kya chal|earning jobs|job pipeline)\b', ml):
         b = bulk_earn_status()
