@@ -1833,16 +1833,31 @@ def _bulk_job_run(j):
                                lane='bg') or '')
             _junk = _junk and ('Analyze User' in out or re.match(
                 r"(?is)^\s*(here'?s a thinking|thinking process|step\s*1\b)", out or ''))
-        j['status'] = 'failed' if (_junk or len(str(out or '')) <= 15) else 'done'
-        j['done'] = str(out)[:160]
-        j['t2'] = now()
-        w = state['world']
-        w['bulkDone'] = int(w.get('bulkDone', 0)) + (1 if j['status'] == 'done' else 0)
-        w['bulkFailed'] = int(w.get('bulkFailed', 0)) + (1 if j['status'] == 'failed' else 0)
+        if _junk or len(str(out or '')) <= 15:
+            _bulk_fail_or_retry(j, str(out or '')[:160])   # empty/junk → retry once
+        else:
+            j['status'] = 'done'
+            j['done'] = str(out)[:160]
+            j['t2'] = now()
+            w = state['world']
+            w['bulkDone'] = int(w.get('bulkDone', 0)) + 1
     except Exception as e:
-        j['status'] = 'failed'
-        j['done'] = 'err: ' + str(e)[:80]
         log_error('bulk_job', e)
+        _bulk_fail_or_retry(j, 'err: ' + str(e)[:80])
+
+
+def _bulk_fail_or_retry(j, why=''):
+    """u118: pehla fail = EK requeue (agle tick me phir — limit cool ho jati hai);
+    dusra fail = terminal FAILED (honest)."""
+    if int(j.get('retries') or 0) < 1:
+        j['retries'] = 1
+        j['status'] = 'queued'
+        j['done'] = None
+    else:
+        j['status'] = 'failed'
+        j['done'] = why or str(j.get('done') or '')[:160]
+        w = state['world']
+        w['bulkFailed'] = int(w.get('bulkFailed', 0)) + 1
 
 
 def bulk_jobs_step(k=3):
@@ -1854,6 +1869,7 @@ def bulk_jobs_step(k=3):
     q = [j for j in jobs if j.get('status') == 'queued' and j.get('tier') == 'auto'][:int(k)]
     for j in q:
         threading.Thread(target=_bulk_job_run, args=(j,), daemon=True).start()
+        time.sleep(2.0)   # u118: stagger — 16 parallel = provider limits thok deti the
     return len(q)
 
 
@@ -1864,8 +1880,8 @@ def bulk_jobs_loop():
     state['_bulkLoop'] = True
     while True:
         try:
-            bulk_jobs_topup(90)     # u115b: bulk volume 30→90
-            bulk_jobs_step(8)       # har tick me 8 jobs (≈8 calls/3min ≪ BG_HOUR_CAP)
+            bulk_jobs_topup(180)    # u118: bulk volume 90→180
+            bulk_jobs_step(16)      # ≈16 calls/2.5min ≈384/h ≪ BG_HOUR_CAP 1500/h
         except Exception as e:
             log_error('bulk_loop', e)
         time.sleep(150)
@@ -4482,10 +4498,10 @@ def god_control(msg):
                    'chalu hai' if _eval_busy() else 'free hai'))
     # u115b: BULK START — turant bada batch (loop ka intezar mat karo)
     if re.search(r'\b(bulk (?:start|badhao|chalao|shuru|bada)|jaldi shuru|bulk badhao do)\b', ml):
-        m = bulk_jobs_topup(90)
-        n = bulk_jobs_step(8)
+        m = bulk_jobs_topup(180)
+        n = bulk_jobs_step(16)
         return ('Shuru! %d nayi jobs queue me + abhi %d khud chal di (95%% agents). '
-                'Har 2.5 min aur 8 — 24/7 chalta rahega. Apna 5%% queue dekhne ke liye '
+                'Har 2.5 min aur 16 — 24/7 chalta rahega. Apna 5%% queue dekhne ke liye '
                 'bolo: mere liye kya.' % (m, n))
     # u115: BULK JOBS status
     if re.search(r'\b(bulk jobs?|jobs? status|kaam kya chal|earning jobs|job pipeline)\b', ml):
