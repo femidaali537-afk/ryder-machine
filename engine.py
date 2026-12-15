@@ -506,7 +506,11 @@ PROVIDERS = [
     # key set hote hi auto-activate (key_for env se padhta hai)
     ('kimi-k3-direct', 'https://api.moonshot.ai/v1/chat/completions', 'kimi-k3', 7, None, 'MOONSHOT_KEY'),
     # u78b: FREE Kimi via NVIDIA NIM (no card,40 RPM free) — kimi-k3.1-pro live on integrate.api.nvidia.com ✓
-    ('nvidia-kimi-k31', 'https://integrate.api.nvidia.com/v1/chat/completions', 'moonshotai/kimi-k3.1-pro', 7, None, 'NVIDIA_KEY'),
+    ('nim-qwen4', 'https://integrate.api.nvidia.com/v1/chat/completions', 'qwen/qwen4-35b-a3b', 6, None, 'NVIDIA_KEY'),   # u109 OK 0s
+    ('nim-nemo550', 'https://integrate.api.nvidia.com/v1/chat/completions', 'nvidia/nemotron-3-ultra-550b-a55b', 7, None, 'NVIDIA_KEY'),  # u109 OK 1s
+    ('nim-supervl', 'https://integrate.api.nvidia.com/v1/chat/completions', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 6, None, 'NVIDIA_KEY'),  # u109 OK 0s
+    ('nim-lightning', 'https://integrate.api.nvidia.com/v1/chat/completions', 'nvidia/nemotron-3.5-lightning-30b-a3b', 5, None, 'NVIDIA_KEY'),  # u109 OK 0s
+    ('nim-glmflash', 'https://integrate.api.nvidia.com/v1/chat/completions', 'z-ai/glm-5.3-flash', 9, None, 'NVIDIA_KEY'),  # u109 OK 13s
     # u85: GH Models = RETIRED2026-07-30 (row hata di)
     # u86: KEYLESS free gateways (user tip: free-llm repos) — grexlabs = no-account, NIM =33 models hamare key se
     ('grex-kimik4', 'https://api.grexlabs.in/v1/chat/completions', 'moonshotai/kimi-k4:free', 12, 'anonymous', None),
@@ -516,8 +520,23 @@ PROVIDERS = [
     ('grex-maverick', 'https://api.grexlabs.in/v1/chat/completions', 'meta/llama-4-maverick:free', 12, 'anonymous', None),
     ('grex-nemo550', 'https://api.grexlabs.in/v1/chat/completions', 'nvidia/nemotron-3-ultra-550b:free', 12, 'anonymous', None),
     ('grex-auto', 'https://api.grexlabs.in/v1/chat/completions', 'auto:free', 12, 'anonymous', None),
+    # u109: +14 UNREGISTERED grex :free models (catalog me the, quota UNUSED!) = +1400 calls/day
+    ('grex-supervl', 'https://api.grexlabs.in/v1/chat/completions', 'nvidia/nemotron-3.5-super-vl:free', 12, 'anonymous', None),
+    ('grex-lightning', 'https://api.grexlabs.in/v1/chat/completions', 'nvidia/nemotron-3.5-lightning:free', 12, 'anonymous', None),
+    ('grex-ernie', 'https://api.grexlabs.in/v1/chat/completions', 'baidu/ernie-5.5-flash-preview:free', 12, 'anonymous', None),
+    ('grex-particle', 'https://api.grexlabs.in/v1/chat/completions', 'particle-ai/particle-1:free', 12, 'anonymous', None),
+    ('grex-ling', 'https://api.grexlabs.in/v1/chat/completions', 'inclusionai/ling-3.2-flash:free', 12, 'anonymous', None),
+    ('grex-flint', 'https://api.grexlabs.in/v1/chat/completions', 'recursive/flint-v1.0:free', 12, 'anonymous', None),
+    ('grex-nano', 'https://api.grexlabs.in/v1/chat/completions', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 12, 'anonymous', None),
+    ('grex-gemma431', 'https://api.grexlabs.in/v1/chat/completions', 'google/gemma-4-31b-it:free', 12, 'anonymous', None),
+    ('grex-gemma426', 'https://api.grexlabs.in/v1/chat/completions', 'google/gemma-4-26b-a4b-it:free', 12, 'anonymous', None),
+    ('grex-nemo550b', 'https://api.grexlabs.in/v1/chat/completions', 'nvidia/nemotron-3-ultra-550b-a55b:free', 12, 'anonymous', None),
+    ('grex-llama370', 'https://api.grexlabs.in/v1/chat/completions', 'meta/llama-3-70b:free', 12, 'anonymous', None),
+    ('grex-mistralsm', 'https://api.grexlabs.in/v1/chat/completions', 'mistralai/mistral-small-2409:free', 12, 'anonymous', None),
+    ('grex-llama32', 'https://api.grexlabs.in/v1/chat/completions', 'meta/llama-3.2-3b:free', 12, 'anonymous', None),
+    ('grex-gemma34', 'https://api.grexlabs.in/v1/chat/completions', 'google/gemma-3-4b:free', 12, 'anonymous', None),
     ('nim-minimax', 'https://integrate.api.nvidia.com/v1/chat/completions', 'minimaxai/minimax-m3.1-flash', 9, None, 'NVIDIA_KEY'),
-    ('nim-gemma', 'https://integrate.api.nvidia.com/v1/chat/completions', 'google/gemma-3-12b-it', 8, None, 'NVIDIA_KEY'),
+    # u109: nim-gemma REMOVED (NIM 404)
 ]
 _llm_rr = [0]
 _llm_last = {}
@@ -550,7 +569,11 @@ def _swarm_boot_once():
 # u106: ROLE-POOL SPLIT (architecture directive) — SOLVERS/CRITICS = non-grex first,
 # grex = MERGE/TIE-BREAKER role only (fallback position yahan = quota bachao).
 _ROLE_SOLVER_TRIES = ['kilo-supervl', 'kilo-lightning', 'kilo-ultra550', 'kilo-solar',
-                      'kilo-auto', 'nim-minimax', 'ai-horde-qwen4', 'ai-horde-llama',
+                      'kilo-auto', 'nim-qwen4', 'nim-supervl', 'nim-lightning', 'nim-nemo550',
+                      'ai-horde-qwen4', 'ai-horde-llama',
+                      # u109: naye grex free + NIM = swarm solvers ka poora armada
+                      'grex-supervl', 'grex-ernie', 'grex-gemma431', 'grex-mistralsm',
+                      'grex-particle', 'grex-lightning', 'grex-ling', 'grex-flint',
                       'grex-kimik4', 'grex-glm53', 'grex-dsv4', 'grex-dsr2', 'grex-auto']
 
 
@@ -1890,7 +1913,11 @@ def _llm_eval(prompt, tokens, need_code=False):
     _TRY = ['grex-dsv4', 'kilo-supervl', 'grex-glm53', 'ovh-qwen397',
             'grex-dsr2', 'kilo-ultra550', 'grex-auto', 'ovh-gptoss20',
             'grex-kimik4', 'kilo-glm53', 'grex-maverick', 'kilo-lightning',
-            'grex-nemo550', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
+            'grex-nemo550', 'ai-horde-qwen4', 'ai-horde-qwen3-80b',
+            # u109: +NIM0-1s + naye grex free (capacity discovery se)
+            'nim-qwen4', 'grex-supervl', 'nim-nemo550', 'grex-lightning',
+            'nim-supervl', 'grex-ernie', 'nim-lightning', 'grex-particle',
+            'grex-ling', 'grex-flint', 'grex-gemma431']
     for _ in range(2):
         r = str(call_llm(prompt, tokens, lane='bg', tries=_TRY)) or ''   # u99: bg lane (30/75s) — interactive10s = code-timeout death
         if _valid(r):
@@ -2259,15 +2286,21 @@ def _eval_ensemble(q, lang='', strong=False, extra_votes=None, mc=None):   # u89
     _MC = (bool(re.search(r'choices?:|\([a-d]\)\s*:', str(q), re.I)) if mc is None else bool(mc))   # u89n+u104
     if strong:
         # u89x: MATH = REASONING QUALITY — sirf strong-math reasoners (quota window!)
-        _PRIMARIES = ['grex-kimik4', 'grex-glm53', 'grex-kimik4', 'grex-glm53',
-                      'grex-kimik4', 'grex-glm53', 'grex-kimik4']
+        # u109: MATH strong + NIM 0-1s backups (kimi/glm quota bachao)
+        _PRIMARIES = ['grex-kimik4', 'grex-glm53', 'nim-qwen4', 'nim-nemo550',
+                      'grex-kimik4', 'grex-glm53', 'nim-supervl', 'grex-dsv4',
+                      'nim-qwen4', 'grex-kimik4']
     else:
+        # u109: 16-SPREAD — 21 grex free + NIM = per-model quota kabhi na bhare
         _PRIMARIES = ['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2',
-                      'grex-maverick', 'grex-nemo550', 'grex-auto']   # u89w:7-spread
+                      'grex-maverick', 'grex-nemo550', 'grex-supervl', 'grex-lightning',
+                      'grex-ernie', 'grex-particle', 'grex-ling', 'grex-flint',
+                      'nim-qwen4', 'nim-nemo550', 'nim-supervl', 'grex-auto']
     def _one(fi):
         # u89w QUOTA-SPREAD-2: har member ka APNA grex primary (50 calls/model/run = SAFE)
         fam = [_PRIMARIES[fi % len(_PRIMARIES)],
-               ['kilo-supervl', 'kilo-lightning', 'kilo-ultra550', 'kilo-solar'][fi % 4],  # u91: naye kilo-strong tails
+               ['nim-qwen4', 'nim-supervl', 'nim-lightning', 'nim-nemo550'][fi % 4],   # u109: NIM 0-1s tier
+               ['kilo-supervl', 'kilo-lightning', 'kilo-ultra550', 'kilo-solar'][fi % 4],  # u91: kilo tails
                'ai-horde-qwen4']
         _style = '' if fi == 0 else ('APNA style: ' + ['seedha direct solve',
                    'algebra/elimination angle se', 'sanity-check + reverse-verify',
@@ -2305,8 +2338,8 @@ def _eval_ensemble(q, lang='', strong=False, extra_votes=None, mc=None):   # u89
         return {'fi': fi, 'sol': sol, 'tok': _ans_token(sol),
                 'strong': True}   # u89w: sab7 ke paas apna grex primary = sab strong tier
 
-    with ThreadPoolExecutor(max_workers=7) as ex:
-        cands = list(ex.map(_one, range(7)))   # u89n: k=5→7 + workers7 (target push)
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        cands = list(ex.map(_one, range(10)))  # u109: k=7→10 (21+5 pool = quota-safe, zyada votes)
     live = [c for c in cands if str(c['sol']).strip()]
     # u89q: STRONG-TIER voting — grex alive = sirf strong votes (weak pollution OUT);
     # grex quota-dead = weak fallback = liveness (score cap dikhega honestly)
