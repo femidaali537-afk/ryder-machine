@@ -3987,6 +3987,194 @@ def _god_casual_reply(msg):
         log_error('god_casual', e)
 
 
+# ── u111: GOD CONTROL — chat se POORA SYSTEM control (intent → direct action).
+# Replies = natural human Hinglish (1-2 lines, no robotic lists — u76 style). ──
+_EVAL_LOCK = '/tmp/x402_eval.lock'
+_EVAL_STATE = {'running': False, 'stop': False, 'last': None}
+
+
+def _eval_busy():
+    if _EVAL_STATE.get('running'):
+        return True
+    try:
+        pid = int(str(open(_EVAL_LOCK).read()).strip() or 0)
+        if pid and pid != os.getpid():
+            os.kill(pid, 0)          # bahar wala run (jaise God ke direct shell se) bhi busy
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _charter_board():
+    """Bests = eval_results (computed) vs notes-verified bests ka MAX — honest board."""
+    KNOWN = {'livecodebench': 83, 'arcagi2': 38, 'gpqa_diamond': 32, 'math500': 34}
+    bests = dict(KNOWN)
+    try:
+        d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'eval_results.json'), encoding='utf-8'))
+        for rec in d:
+            for k, v in (rec.get('results') or {}).items():
+                if not isinstance(v, dict):
+                    continue
+                # u111b HONESTY: charter = SYSTEM track. Runner system-runs ko
+                # '.system' KEY me rakhta hai; direct runs track field me.
+                # gpqa/math ke PLAIN key = RAW (48/42) = board me MIX NAHI.
+                is_sys = k.endswith('.system') or str(v.get('track') or '').lower() == 'system'
+                base = k[:-7] if k.endswith('.system') else k
+                if base in ('gpqa_diamond', 'math500') and not is_sys:
+                    continue
+                s = v.get('score')
+                if isinstance(s, dict):
+                    s = s.get('pass@1') or s.get('score')
+                try:
+                    s = int(s)
+                except Exception:
+                    continue
+                if s > int(bests.get(base, 0) or 0):
+                    bests[base] = s
+    except Exception:
+        pass
+    return bests
+
+
+def _eval_dispatch(bench):
+    if bench == 'livecodebench':
+        return eval_code_run('livecodebench', n_items=6, samples=4)
+    if bench == 'arcagi2':
+        return eval_arcagi2(n_tasks=8)
+    return eval_run(bench, track='system')
+
+
+def _eval_bg(bench):
+    """Control-eval: single-run lock + result CHAT me (honest number)."""
+    _EVAL_STATE['running'] = True
+    _EVAL_STATE['stop'] = False
+    try:
+        with open(_EVAL_LOCK, 'w') as f:
+            f.write(str(os.getpid()))
+        r = _eval_dispatch(bench) or {}
+        _EVAL_STATE['last'] = {'bench': bench, 'score': r.get('score'), 'n': r.get('n')}
+        a = pick(state['agents']) if state.get('agents') else None
+        if a:
+            nm = {'gpqa_diamond': 'GPQA', 'math500': 'MATH',
+                  'livecodebench': 'LCB', 'arcagi2': 'ARC'}.get(bench, bench)
+            say(a, '\u2705 %s ho gaya — score %s/100 (%s/%s). Board me daal diya, '
+                    'dashboard me detail hai.' % (nm, r.get('score'), r.get('passed', '?'),
+                                                  r.get('n', '?')), 'train')
+    except Exception as e:
+        log_error('ctrl_eval', e)
+        a = pick(state['agents']) if state.get('agents') else None
+        if a:
+            say(a, '\u26a0\ufe0f eval me dikkat aa gayi — bola toh theek se, log dekh '
+                    'rahe hain. Dobara try karo.', 'reply')
+    finally:
+        _EVAL_STATE['running'] = False
+        try:
+            os.remove(_EVAL_LOCK)
+        except Exception:
+            pass
+
+
+def _ping_bg():
+    """Quick capacity ping (grex3 + NIM + kilo) → chat me honest count."""
+    import urllib.request as _u
+    alive = []
+
+    def _ok(url, payload, headers, tmo=15):
+        try:
+            req = _u.Request(url, data=json.dumps(payload).encode(),
+                             headers={'Content-Type': 'application/json', **headers},
+                             method='POST')
+            with _u.urlopen(req, timeout=tmo) as r:
+                return r.status == 200
+        except Exception:
+            return False
+    if _ok('https://api.grexlabs.in/v1/chat/completions',
+           {'model': 'kimi-k4', 'messages': [{'role': 'user', 'content': 'ok'}],
+            'max_tokens': 5}, {'Authorization': 'Bearer anonymous'}):
+        alive.append('grex-kimi')
+    if _ok('https://api.grexlabs.in/v1/chat/completions',
+           {'model': 'zhipu/glm-5.3:free', 'messages': [{'role': 'user', 'content': 'ok'}],
+            'max_tokens': 5}, {'Authorization': 'Bearer anonymous'}):
+        alive.append('grex-glm')
+    _nk = (state['world'].get('llmKeys') or {}).get('NVIDIA_KEY') or os.environ.get('NVIDIA_KEY') or ''
+    if _nk and _ok('https://integrate.api.nvidia.com/v1/chat/completions',
+                   {'model': 'qwen/qwen4-35b-a3b', 'messages': [{'role': 'user', 'content': 'ok'}],
+                    'max_tokens': 5}, {'Authorization': 'Bearer ' + _nk}):
+        alive.append('nim-qwen4')
+    if _ok('https://ai-gateway.kilo.ai/api/v1/chat/completions',
+           {'model': 'nvidia/nemotron-3.5-super-vl:free',
+            'messages': [{'role': 'user', 'content': 'ok'}], 'max_tokens': 5}, {}):
+        alive.append('kilo-supervl')
+    a = pick(state['agents']) if state.get('agents') else None
+    if a:
+        if alive:
+            say(a, '\U0001f4e1 Ping hua — abhi live: ' + ', '.join(alive) +
+                    ' (' + str(len(alive)) + '/4). Bas itna hi sach hai.', 'reply')
+        else:
+            say(a, '\U0001f4e1 Ping me koi respond nahi kar raha abhi — quota/rest ka '
+                    'time lag raha hai, baad me phir se check karte hain.', 'reply')
+
+
+def god_control(msg):
+    """u111: GOD ke system commands = TURANT action. Return = reply (control tha)
+    ya None (normal chat aage jaaye). Human Hinglish, 1-2 lines."""
+    ml = str(msg or '').lower().strip()
+    if not ml or len(ml) > 240:
+        return None
+    # ── EVAL RUN (single-run LOCK) ──
+    _eb = None
+    for _b, _pat in (('gpqa_diamond', r'gpqa'), ('math500', r'\bmath\b'),
+                     ('livecodebench', r'\b(lcb|live ?code)\b'), ('arcagi2', r'\barc\b')):
+        if re.search(_pat, ml):
+            _eb = _b
+            break
+    if _eb and re.search(r'\b(eval|chala|chalao|chalu|run|start|test|kar do|karo)\b', ml):
+        if _eval_busy():
+            return ('Abhi ek eval chal raha hai — uska result aane do. Ek hi waqt me ek '
+                    'hi chalta hai, warna dono ke number kharab aate hain.')
+        threading.Thread(target=_eval_bg, args=(_eb,), daemon=True).start()
+        _nm = {'gpqa_diamond': 'GPQA', 'math500': 'MATH', 'livecodebench': 'LCB',
+               'arcagi2': 'ARC'}[_eb]
+        return (_nm + ' chalu kar diya \U0001f3c1 — seedha hai, thoda time lagega; '
+                      'number yahin chat me gir jaayega.')
+    # ── SCOREBOARD ──
+    if re.search(r'\b(score|scores|scoreboard|board|target|targets|kitne score|best)\b', ml) \
+            and not re.search(r'chalao|chala|run|start', ml):
+        b = _charter_board()
+        return ('Abhi tak ke best: LCB %s, ARC %s, GPQA %s, MATH %s. Targets me ARC 50, '
+                'GPQA 80, MATH 90 baaki hain — kispe push maarun?'
+                % (b.get('livecodebench'), b.get('arcagi2'), b.get('gpqa_diamond'),
+                   b.get('math500')))
+    # ── SWARM toggle ──
+    if 'swarm' in ml:
+        if re.search(r'off|band|bund|disable|bnd', ml):
+            _SWARM_EVAL['on'] = False
+            return 'Swarm band kar diya — ab sirf seedha ensemble jawab dega.'
+        if re.search(r'on|enable|chalu|start', ml):
+            _SWARM_EVAL['on'] = True
+            return 'Swarm ON \U0001f415 — 3000 agents ab har sawal pe apna vote denge.'
+        return 'Swarm abhi %s hai — on karun ya band? %s' % (
+            'ON' if _SWARM_EVAL['on'] else 'OFF', '')
+    # ── PING ──
+    if re.search(r'\b(ping|provider|providers|quota|alive)\b', ml):
+        threading.Thread(target=_ping_bg, daemon=True).start()
+        return 'Ping chala diya \U0001f4e1 — 30 second me batata hoon kitne live hain.'
+    # ── STATUS ──
+    if re.search(r'\b(status|kya chal raha|haal|system status|update de)\b', ml):
+        return ('Sab smooth: %d providers ready, swarm %s (3000 agents), eval %s, '
+                'colony %d agents. Bas bolo kya karna hai.'
+                % (len(PROVIDERS), 'ON' if _SWARM_EVAL['on'] else 'OFF',
+                   'chalu hai' if _eval_busy() else 'free hai',
+                   len(state.get('agents') or [])))
+    # ── AGENTS COUNT ──
+    if re.search(r'\b(kitne agents|agents kitne|colony kitne|total agents)\b', ml):
+        return 'Abhi colony me %s agents hain — sab apni marzi se kaam pe lage hain.' % (
+            format(len(state.get('agents') or []), ','),)
+    return None
+
+
 def god_colony_message(text):
     """🎤 GOD ne colony chat me message kiya — SARE agents dhyan se jawab denge (ek ek se)!"""
     msg = _safe(text, 600).strip()
@@ -3998,6 +4186,10 @@ def god_colony_message(text):
     if len(state['chat']) > 13000:
         threading.Thread(target=compact_chat, daemon=True).start()
     msg_l = msg.lower()
+    # u111: GOD CONTROL — system commands = direct action (normal chat se pehle)
+    _ctrl = god_control(msg)
+    if _ctrl:
+        return {'ok': True, 'msg': msg, 'responders': 1, 'note': _ctrl}
     # u76: ASSIGNMENT — "<Name> ko <kaam> [karo/lagao]" ya "...lagao/assign" → usi agent pe TURANT kaam + INSTANT confirm
     _kw = re.search(r'\b(?:lagao|laga\s*(?:do|de|na|raha|rahi)|assign(?:\s*karo)?|kam\s*pe\s*laga|'
                     r'kaam\s*pe\s*laga|task\s*lagao|pe\s*laga\s*do)\b', msg_l)

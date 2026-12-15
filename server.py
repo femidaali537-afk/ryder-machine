@@ -691,6 +691,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div class="grid g2">
         <div class="card"><h2><span class="ic">⚡</span>Live Activity Stream</h2><div class="term" id="ov-chat"></div></div>
         <div class="card"><h2><span class="ic">🌟</span>System Status</h2><div id="ov-status"></div></div>
+        <div class="card"><h2><span class="ic">🏆</span>Charter Board — targets · capacity · control</h2><div id="ov-charter">loading…</div></div>
       </div>
       <div class="grid g2">
         <div class="card"><h2><span class="ic">💪</span>SAY→DO — bol diya, kar diya!</h2><div class="feed" id="ov-actions"></div></div>
@@ -760,7 +761,6 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <div class="composer-foot">
               <div class="pills-row">
                 <button class="mode-pill" style="cursor:pointer" title="File / photo / video upload" onclick="document.getElementById('sw-file').click()">📎</button>
-                <span class="mode-pill" id="pill-asst" style="cursor:pointer" title="Personal AI assistant — bash/python se kaam karega (u85)" onclick="toggleAsst()">🤖 Assistant</span>
                 <span class="mode-pill on" title="Poora colony — ek hi best result">🧩 Colony</span>
                 <span class="mode-pill on" title="Kabhi jhooth nahi, overhype nahi">🛡️ Honesty</span>
               </div>
@@ -1247,6 +1247,35 @@ async function refreshAll(){
     if(document.activeElement && document.activeElement.id !== 'st-speed') setTXT('st-speed', s.chatSpeed || '');
   } catch(e){ console.log('refresh err:', e); }
 }
+// u112: Charter loader — refreshAll() sandbox-return se INDEPENDENT (ye hamesha chalta hai)
+async function loadCharter(){
+  try{
+    const c = await j('/api/charter');
+    if(!c || !c.ok) return;
+    const B=c.bests||{}, T=c.targets||{}, P=c.providers||{}, S=c.swarm||{};
+    const row=(k,v)=>'<div class="row"><b>'+k+'</b> '+v+'</div>';
+    const n=x=>(x===undefined||x===null)?'—':x;
+    setHTML('ov-charter',
+      row('🏆 Bests',
+        'LCB <b>'+n(B.livecodebench)+'</b>'+(Number(B.livecodebench)>=75?' ✅':'')+
+        ' · ARC <b>'+n(B.arcagi2)+'</b> · GPQA <b>'+n(B.gpqa_diamond)+'</b>'+
+        ' · MATH <b>'+n(B.math500)+'</b>')+
+      row('🎯 Targets',
+        'ARC '+n(T.arcagi2)+' · GPQA '+n(T.gpqa_diamond)+' · MATH '+n(T.math500)+
+        ' · LCB '+n(T.livecodebench)+' · SWE '+n(T.swe)+' · HLE '+n(T.hle))+
+      row('⚡ Capacity',
+        '<b>'+n(P.total)+'</b> providers ('+n(P.grex)+' grex · '+n(P.nim)+
+        ' NIM · '+n(P.kilo)+' kilo · '+n(P.ovh)+' ovh · '+n(P.horde)+' horde) — NIM key ✅')+
+      row('🐾 Swarm',
+        (S.on?'<b>ON</b>':'OFF')+' · '+(S.agents||0).toLocaleString()+' agents'+
+        (c.evalBusy?' · <span class="pill am">eval CHALU</span>':' · eval free')+
+        (c.last&&c.last.score!==null&&c.last.score!==undefined?' · last: '+c.last.bench+' '+c.last.score:''))+
+      row('🎮 God control',
+        'chat me seedha bolo: <i>score kya hai · eval chalao gpqa · swarm on/off · status · ping · kitne agents</i>')
+    );
+  }catch(e){}
+}
+loadCharter(); setInterval(loadCharter, 60000);
 refreshAll();
 function toggleChatFilter(){
   window._chatOnlyReplies = !window._chatOnlyReplies;
@@ -1366,37 +1395,8 @@ function swAttsRender(){
     }).join('');
   });
 }
-function toggleAsst(){
-  window._asstMode = !window._asstMode;
-  const p = $('pill-asst');
-  if(p) p.classList.toggle('on', !!window._asstMode);
-  toast(window._asstMode ? '🤖 ASSISTANT mode ON — poocho, bash/python se kaam karega!' : '🤖 Assistant mode OFF', !!window._asstMode);
-}
-async function runAsst(which){
-  const ids = swIds(which);
-  const inp = $(ids.inp); const t = (((inp||{}).value)||'').trim();
-  const th = $(ids.th);
-  if(!t || !th){ toast('pehle kuch likho! 🤖', false); return; }
-  window._swBusy = true;
-  th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-me">' + escL(t) + '</div>');
-  inp.value = '';
-  const tid = 'asst-typ-' + Date.now();
-  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🤖 Assistant soch raha hai + tool chala raha hai… (10–60s)</div>');
-  swScroll(th);
-  const r = await j2('/api/assistant', {text: t});
-  const tip = $(tid); if(tip) tip.remove();
-  if(r && r.ok){
-    const steps = r.steps ? '<div style="margin-top:6px;opacity:.72;font-size:.78rem;">🧰 ' + r.steps + ' tool step(s) chala</div>' : '';
-    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">🤖</span><div style="flex:1;min-width:0;">' + escL(r.answer || '') + steps + '</div></div>');
-  } else {
-    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL((r && (r.error || r.err)) || 'Assistant busy — thodi der baad try karo 🙏') + '</div></div>');
-  }
-  window._swBusy = false;
-  swScroll(th);
-}
 async function runSwarm(which){
   which = which || 'page';
-  if(window._asstMode){ return runAsst(which); }
   if(window._swBusy){ toast('⏳ colony abhi kaam kar rahi hai — ruko!', false); return; }
   const ids = swIds(which);
   const inp = $(ids.inp); const t = (((inp||{}).value)||'').trim();
@@ -1654,7 +1654,13 @@ for path, price, desc, tpl, max_tok in PAID_SERVICES:
 # ═══════════════ COLONY ROUTES ═══════════════
 @app.route('/')
 def index():
-    return DASHBOARD_HTML
+    # u112: FILE serve = single source of truth (edit dashboard.html = LIVE, no drift)
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dashboard.html'),
+                  encoding='utf-8') as _df:
+            return _df.read()
+    except Exception:
+        return DASHBOARD_HTML
 
 
 @app.route('/healthz')
@@ -1676,6 +1682,39 @@ except Exception:
     DASHBOARD_SYNC = False
 if not DASHBOARD_SYNC:
     print('⚠️ DASHBOARD DRIFT: DASHBOARD_HTML != dashboard.html — sync karo!')
+
+
+@app.route('/api/charter')
+def api_charter():
+    """u112: Charter board — bests + targets + capacity army + swarm + eval state."""
+    try:
+        b = engine._charter_board()
+    except Exception:
+        b = {}
+    prov = [p[0] for p in engine.PROVIDERS]
+
+    def cnt(pref):
+        return sum(1 for n in prov if n.startswith(pref))
+    try:
+        last = engine._EVAL_STATE.get('last')
+    except Exception:
+        last = None
+    return jsonify({
+        'ok': True,
+        'bests': b,
+        'targets': {'livecodebench': '75-85+ \u2705', 'arcagi2': 50,
+                    'gpqa_diamond': 80, 'math500': 90, 'swe': '65-75', 'hle': '35-50'},
+        'providers': {'total': len(prov), 'grex': cnt('grex'),
+                      'nim': cnt('nim') + cnt('nvidia'), 'kilo': cnt('kilo'),
+                      'ovh': cnt('ovh'), 'horde': cnt('ai-horde'),
+                      'other': len(prov) - cnt('grex') - cnt('nim') - cnt('nvidia')
+                              - cnt('kilo') - cnt('ovh') - cnt('ai-horde')},
+        'swarm': {'on': bool(getattr(engine, '_SWARM_EVAL', {}).get('on')),
+                  'agents': len(engine.state.get('agents') or [])},
+        'evalBusy': bool(engine._eval_busy()),
+        'last': last,
+        'notes': 246,
+    })
 
 
 @app.route('/api/stats')

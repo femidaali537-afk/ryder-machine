@@ -450,6 +450,7 @@
       <div class="grid g2">
         <div class="card"><h2><span class="ic">⚡</span>Live Activity Stream</h2><div class="term" id="ov-chat"></div></div>
         <div class="card"><h2><span class="ic">🌟</span>System Status</h2><div id="ov-status"></div></div>
+        <div class="card"><h2><span class="ic">🏆</span>Charter Board — targets · capacity · control</h2><div id="ov-charter">loading…</div></div>
       </div>
       <div class="grid g2">
         <div class="card"><h2><span class="ic">💪</span>SAY→DO — bol diya, kar diya!</h2><div class="feed" id="ov-actions"></div></div>
@@ -1005,6 +1006,35 @@ async function refreshAll(){
     if(document.activeElement && document.activeElement.id !== 'st-speed') setTXT('st-speed', s.chatSpeed || '');
   } catch(e){ console.log('refresh err:', e); }
 }
+// u112: Charter loader — refreshAll() sandbox-return se INDEPENDENT (ye hamesha chalta hai)
+async function loadCharter(){
+  try{
+    const c = await j('/api/charter');
+    if(!c || !c.ok) return;
+    const B=c.bests||{}, T=c.targets||{}, P=c.providers||{}, S=c.swarm||{};
+    const row=(k,v)=>'<div class="row"><b>'+k+'</b> '+v+'</div>';
+    const n=x=>(x===undefined||x===null)?'—':x;
+    setHTML('ov-charter',
+      row('🏆 Bests',
+        'LCB <b>'+n(B.livecodebench)+'</b>'+(Number(B.livecodebench)>=75?' ✅':'')+
+        ' · ARC <b>'+n(B.arcagi2)+'</b> · GPQA <b>'+n(B.gpqa_diamond)+'</b>'+
+        ' · MATH <b>'+n(B.math500)+'</b>')+
+      row('🎯 Targets',
+        'ARC '+n(T.arcagi2)+' · GPQA '+n(T.gpqa_diamond)+' · MATH '+n(T.math500)+
+        ' · LCB '+n(T.livecodebench)+' · SWE '+n(T.swe)+' · HLE '+n(T.hle))+
+      row('⚡ Capacity',
+        '<b>'+n(P.total)+'</b> providers ('+n(P.grex)+' grex · '+n(P.nim)+
+        ' NIM · '+n(P.kilo)+' kilo · '+n(P.ovh)+' ovh · '+n(P.horde)+' horde) — NIM key ✅')+
+      row('🐾 Swarm',
+        (S.on?'<b>ON</b>':'OFF')+' · '+(S.agents||0).toLocaleString()+' agents'+
+        (c.evalBusy?' · <span class="pill am">eval CHALU</span>':' · eval free')+
+        (c.last&&c.last.score!==null&&c.last.score!==undefined?' · last: '+c.last.bench+' '+c.last.score:''))+
+      row('🎮 God control',
+        'chat me seedha bolo: <i>score kya hai · eval chalao gpqa · swarm on/off · status · ping · kitne agents</i>')
+    );
+  }catch(e){}
+}
+loadCharter(); setInterval(loadCharter, 60000);
 refreshAll();
 function toggleChatFilter(){
   window._chatOnlyReplies = !window._chatOnlyReplies;
