@@ -4336,7 +4336,7 @@ def _eval_busy():
 
 def _charter_board():
     """Bests = eval_results (computed) vs notes-verified bests ka MAX — honest board."""
-    KNOWN = {'livecodebench': 83, 'arcagi2': 38, 'gpqa_diamond': 32, 'math500': 34}
+    KNOWN = {'livecodebench': 83, 'arcagi2': 38, 'gpqa_diamond': 54, 'math500': 34}
     bests = dict(KNOWN)
     try:
         d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
