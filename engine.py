@@ -2544,7 +2544,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
             'passAt4': passed_any, 'score': score, 'evalOnly': True, 'detail': detail}
 
 
-def arc_synthesize(task, max_tries=8):   # u95:6→8 (quality push, target50)
+def arc_synthesize(task, max_tries=6):   # u96:8→6 REVERT (50min=quota-burn; u94-speed=38 best)
     """🧩 ARC PROGRAM SYNTHESIS (roadmap #3): def transform(grid) — train pairs par100%
     match NAHI toh test output kabhi submit nahi. Feedback loop ke saath retry."""
     state.setdefault('world', {})
