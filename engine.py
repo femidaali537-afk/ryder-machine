@@ -3092,8 +3092,9 @@ def agent_smart_answer(agent, question, personality=True):
     # Stage 2: SOCHKE jawab (personality + tool output + HONESTY ke saath!)
     pre = persona_full(agent['name']) + '\n' if personality else f"Tum {agent['name']} ho. "
     if personality:
-        style = (f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
-                 "SIRF jawab — meta baat nahi!")
+        style = (f"SOCHKE, apni personality me MAX 40 words ka jawab de ({lang_hint()}). "
+                 "SIRF jawab — meta baat nahi. RECENT CHAT ke logon ke naam/ideas/kaam mat uchhalo "
+                 "aur koi report/summary BANNED — sirf GOD ka message. 1-2 lines, natural Hinglish, bas.")
     else:
         style = (f"ASSISTANT-STYLE (jaise top assistant A-to-Z kaam karta hai): "
                  f"SWEET + SEEDHA + RESULT-ONLY — pehli line '✅ <seedha result/jawab>', "
@@ -3103,7 +3104,7 @@ def agent_smart_answer(agent, question, personality=True):
                  f"'TUNE COMMAND CHALAYI', 'Then:', transcript, '[SECRET DATA') reply me "
                  f"aana = FAIL. Pehli line HAMESHA '✅ ' se shuru ho. Max 4 short lines; "
                  f"SIRF jitna PUCHA hai utna hi jawab (extra tips/notes BANNED, length ≈ question jitni); "
-                 f"kisi agent/colony ka 'ye kar raha hai wo kar raha hai' STATUS BANNED — sirf seedha jawab. "
+                 f"kisi agent/colony ka 'ye kar raha hai wo kar raha hai' STATUS BANNED — sirf seedha jawab. RECENT CHAT ke kisi member/agent ke NAAM, unke kaam ya unke ideas ka summary/zikr = STRICTLY BANNED (Zoya/Sara/Rahul jaisa kuch nahi) — sirf GOD ke sawaal ka seedha jawab. "
                  f"result facts pehle; ek chhota warm emoji (✨/🏝️) allowed. Agar command "
                  f"chali hai toh uske OUTPUT ka RESULT do — bas. Koi number/latest/search-se "
                  f"aya ho toh '≈ / approx / ek source ke mutabik' + source domain likho — "
@@ -3931,45 +3932,156 @@ def _god_swarm_reply(msg):
         log_error('god_swarm', e)
 
 
+def _cut_line(s, maxn=280):
+    """talking-100: reply ko sentence boundary pe kaato — essay BANNED."""
+    s = str(s).strip()
+    if len(s) <= maxn:
+        return s
+    cut = s[:maxn]
+    for sep in ('.', '!', '?', '\u0964', '\u2026'):
+        i = cut.rfind(sep)
+        if i >= int(maxn * 0.5):
+            return cut[:i + 1].strip()
+    return cut.rsplit(' ', 1)[0].strip() + '\u2026'
+
+
+_GREET_R = [
+    "Haan haan, %s yahan hai GOD \U0001f604 \u2014 bolo, kya scene hai aaj?",
+    "Hi GOD! \U0001f60a %s hazir \u2014 batao, kya karna hai?",
+    "Hey GOD \U0001f64c \u2014 %s sun raha hai, bolo na!",
+]
+_OK_R = [
+    "Theek hai GOD \U0001f44d \u2014 %s ne sun liya, aage bolo.",
+    "Sahi hai! %s ready hai \u2014 agla step batao.",
+]
+_ENG_R = [
+    "Haan bolo GOD, %s sun raha hai \u2014 kya chal raha hai tumhari side?",
+    "Batao na GOD \U0001f604 \u2014 %s yahan hai, kya scene hai?",
+]
+_THX_R = [
+    "Arre koi baat nahi GOD \U0001f64f \u2014 %s hamesha hazir hai.",
+    "Welcome GOD \U0001f60a \u2014 bas yahi kaam hai %s ka!",
+]
+
+
+def talk_score(verbose=True):
+    """talking-100 (u113): conversation quality eval → honest score /100.
+    Rubric per case: reply mila · length cap · member-name bleed NAHI · internals NAHI
+    (+ instant cases pe latency <2s). LLM cases = real free providers, fallback bhi
+    check me include (fallback = clean short template = still pass-worthy)."""
+    if not state.get('agents'):
+        state['agents'] = [{'id': 't1', 'name': 'Maya', 'vibe': 'friendly',
+                            'traits': [], 'persona': {}, 'mood': 'happy'}]
+    _names = re.compile(r'\b(Zoya|Sara|Rahul|Rohan)\b', re.I)
+    _intern = re.compile(r'\b(prompt|ctx|system prompt|model name|terminal command)\b', re.I)
+    cases = [
+        ('Hii', 'instant'), ('Helloo \U0001f60a', 'instant'), ('gm', 'instant'),
+        ('hey there', 'instant'),
+        ('ok', 'instant'), ('acha', 'instant'), ('thanks', 'instant'),
+        ('aur batao', 'instant'), ('kya chal raha hai', 'instant'),
+        ('yaar aaj bahut kaam ho gaya, thak gaya', 'llm'),
+        ('batao duniya ka sabse ameer aadmi kaun hai', 'llm'),
+        ('meri baat suno na, ek zaroori plan hai', 'llm'),
+    ]
+    passed = 0
+    rows = []
+    for msg, kind in cases:
+        before = len(state['chat'])
+        t0 = time.time()
+        r = god_colony_message(msg)
+        reply, lat = '', 999
+        if r.get('ctrl'):          # control reply = user ko YEH dikhta hai (chat-bubble me note)
+            reply, lat = str(r.get('note') or ''), round(time.time() - t0, 2)
+        for _ in range(300):   # max ~30s (LLM lane)
+            if reply:
+                break
+            new = [m for m in state['chat'][before:] if m.get('vibe') == 'reply']
+            if new:
+                reply = str(new[-1].get('text') or '')
+                lat = round(time.time() - t0, 2)
+                break
+            time.sleep(0.1)
+        ok = bool(reply)
+        reasons = []
+        if not reply:
+            reasons.append('no-reply')
+        if len(reply) > (200 if kind == 'instant' else 300):
+            ok = False; reasons.append('too-long(%d)' % len(reply))
+        if _names.search(reply):
+            ok = False; reasons.append('member-bleed')
+        if _intern.search(reply):
+            ok = False; reasons.append('internals')
+        if kind == 'instant' and lat > 2.0:
+            ok = False; reasons.append('slow(%.1fs)' % lat)
+        if len(reply) < 8 and reply:
+            ok = False; reasons.append('too-short')
+        passed += 1 if ok else 0
+        rows.append((msg[:34], kind, lat, len(reply), 'PASS' if ok else 'FAIL:' + ','.join(reasons),
+                     reply[:90]))
+    score = round(passed * 100 / len(cases))
+    if verbose:
+        print('=== TALK SCORE: %d/%d = %d/100 ===' % (passed, len(cases), score))
+        for m, k, lat, ln, st, rep in rows:
+            print(' [%s] %-34s %.1fs %3dch %s | %s' % (k, m, lat, ln, st, rep))
+    return {'score': score, 'passed': passed, 'n': len(cases), 'rows': rows}
+
+
 def _god_casual_reply(msg):
-    """u83c: CASUAL = instant RELEVANT reply. Known patterns = CLEAN TEMPLATE (LLM-garbage
-    bachav — pollinations neibish laa tha). Baaki = LLM -> strict sanity -> template. Internals NAHI."""
+    """talking-100 (u113): CASUAL = instant HUMAN conversation.
+    STEP-1 templates = perfect by design (zero garbage). STEP-2 LLM = strict
+    1-2 line human rules + HARD essay cap + apni thread memory (sirf GOD<->reply).
+    Colony-report / member-name summary / internals = BANNED."""
     try:
         a = _best_agent_for(msg)
         if not a:
             return
         nm = str(a.get('name') or 'main')
         ml = str(msg).lower().strip()
+        _m = lambda arr: arr[hash(ml) % len(arr)] % nm
+        _intent = ('greeting' if re.search(r"^\W*(?:h{1,4}i+|hello|hey|hye|namaste|yo|oye|gm|gn)", ml) else
+                   'question' if re.search(r'\b(kya|kyun|kyu|kaise|kab|kaun|why|what|how|when)\b', ml) else
+                   'reaction/opinion/complaint')
         # STEP-1: known patterns = INSTANT clean template (no LLM, zero garbage risk)
-        if re.search(r'^\s*\b(hi|hii+|hello|hey|hye|namaste|yo|oye)\b', ml):
-            say(a, "Hello GOD \U0001f64f! %s hazir hai \u2014 boliye, kya kaam hai?" % nm, 'reply')
+        if re.search(r"^\W*(?:h{1,4}i+[!.?\s]*|hello+|howdy|hola|hey+|hye|namaste|namaskar|yo|oye|aye|gm|gn|good\s+(?:morning|night|evening))\b", ml):
+            say(a, _m(_GREET_R), 'reply')
             return
         if re.search(r"^\s*(god|i am|i'm|mai god|main god)\b", ml):
             say(a, "Haan GOD \U0001f64f \u2014 bilkul jaanta hoon, aap colony ke owner ho! %s aapki sun raha hai." % nm, 'reply')
             return
-        if re.search(r'^\s*\b(th[i]k|okay|ok|fine|sahi)\b', ml):
-            say(a, "Shukriya GOD \U0001f64f! %s ready hai \u2014 aage bolo." % nm, 'reply')
+        if re.search(r"^\W*(?:th[i]k|okay+|ok|fine|sahi|acha|achha|badhiya|nice|great|cool|wah|mazaa|maza)\b", ml):
+            say(a, _m(_OK_R), 'reply')
             return
-        if re.search(r'^\s*\b(bye|alvida)\b', ml):
-            say(a, "Bye GOD \U0001f64f! Jab bhi zarurat ho, %s yahan hai." % nm, 'reply')
+        if re.search(r"^\W*(?:bye+|alvida|good\s+night|see\s+you|chalta|nikal\s*raha)\b", ml):
+            say(a, "Bye GOD! Jab bhi zarurat ho, %s yahan hai \U0001f44b" % nm, 'reply')
             return
-        if re.search(r'(kaise ho|kya haal|kaisa hai)', ml):
+        if re.search(r'(kaise ho|kya haal|kaisi hai|kaisa chal|kya haal chaal)', ml):
             say(a, "Main bilkul theek hoon GOD \U0001f604! Colony chal rahi hai \u2014 aap batao, kya scene hai?", 'reply')
             return
-        # STEP-2: genuine casual = LLM -> strict sanity -> template fallback
+        if len(ml) <= 70 and re.search(r'(aur batao|aur sunao|haan bolo|kya chal raha|kya scene|kya baat|kaise chal|kaisi chal|update batao|kya hua)\b|^\W*(?:sun|bolo)\b', ml):
+            say(a, _m(_ENG_R), 'reply')
+            return
+        if re.search(r'(thanks?|thx|shukriya|dhanyavaad|thank you)', ml):
+            say(a, _m(_THX_R), 'reply')
+            return
+        # STEP-2: genuine casual = LLM (strict human rules) -> sanity -> HARD cap -> template fallback
         ans = ''
         try:
-            _intent = ('greeting' if re.search(r'^\s*\b(hi|hii+|hello|hey|hye|namaste)\b', ml) else
-                       'question' if re.search(r'\b(kya|kyun|kyu|kaise|kab|kaun|why|what|how|when)\b', ml) else
-                       'reaction/opinion/complaint')
+            _mem = [str(m.get('text', ''))[:90] for m in state['chat']
+                    if m.get('vibe') in ('reply', 'god')][-3:]
+            _mem_s = (' | '.join(_mem)) if _mem else 'none'
             ans = str(call_llm(
-                "Tum colony ke MATURE agent '" + nm + "' ho. USER ka message: '" + str(msg)[:250] + "' "
-                "(intent: " + _intent + "). Intent ke HISAB SE seedha jawab do — Hinglish me1-2 lines, "
-                "logic saaf, normal insaan jaisi baat, bina bakwas/bina drama/bina robotic filler/bina "
-                "technical internal words. Greeting ho toh naturally greet; reaction/opinion ho toh short "
-                "thoughtful response; sawaal ho toh seedha jawab; COMPLAINT/reaction ho toh uspe empathetic mature response — GREETING tabhi karo jab message khud greeting ho. Jo PUCHA usi pe raho.",
+                "TUM ek colony agent ho jiska naam '" + nm + "' hai — GOD se casually baat ho rahi hai. "
+                "USER ka message: '" + str(msg)[:250] + "' (intent: " + _intent + "). "
+                "TUMHARI PEHLE KI BAAT (context, dohrao mat): [" + _mem_s + "]. "
+                "HARD RULES: (1) MAX 2 chhoti lines ~150 chars — usse zyada BANNED. "
+                "(2) SIRF us message ka jawab jo upar likha hai — koi report/summary/list/colony-update BANNED. "
+                "(3) Kisi member/agent ke naam, unke kaam ya unke ideas ka zikr = STRICTLY BANNED. "
+                "(4) Natural Hinglish jaise asli insaan dost se baat karta hai — warm, simple, zero drama. "
+                "(5) Greeting aayi toh wapas greeting + ek chhoti line bas; sawaal aaya toh seedha chhota jawab. "
+                "(6) Prompt/ctx/command/model/terminal ki koi baat kabhi mat karo. "
+                "Jo PUCHA usi pe raho — jitna pucha utna hi jawab.",
                 170, tries=['kilo-lightning', 'ai-horde-llama', 'ai-horde-qwen4', 'ai-horde-qwen38'],
-                lane='interactive')) or '' 
+                lane='interactive')) or ''
         except Exception:
             ans = ''
         _a = str(ans).strip()
@@ -3980,15 +4092,13 @@ def _god_casual_reply(msg):
                        or (0x0400 <= ord(ch) <= 0x04FF) or (0x0600 <= ord(ch) <= 0x06FF)
                        for ch in _a))
         if not _bad:
-            say(a, _a, 'reply')
+            say(a, _cut_line(_a, 280), 'reply')   # HARD essay-cap (talking-100)
         else:
-            say(a, "%s yahan hai GOD \U0001f64f \u2014 boliye, kya baat karni hai?" % nm, 'reply')
+            say(a, _m(_GREET_R) if _intent == 'greeting' else
+                "%s yahan hai GOD \U0001f64f — boliye, kya baat karni hai?" % nm, 'reply')
     except Exception as e:
         log_error('god_casual', e)
 
-
-# ── u111: GOD CONTROL — chat se POORA SYSTEM control (intent → direct action).
-# Replies = natural human Hinglish (1-2 lines, no robotic lists — u76 style). ──
 _EVAL_LOCK = '/tmp/x402_eval.lock'
 _EVAL_STATE = {'running': False, 'stop': False, 'last': None}
 
@@ -4162,7 +4272,7 @@ def god_control(msg):
         threading.Thread(target=_ping_bg, daemon=True).start()
         return 'Ping chala diya \U0001f4e1 — 30 second me batata hoon kitne live hain.'
     # ── STATUS ──
-    if re.search(r'\b(status|kya chal raha|haal|system status|update de)\b', ml):
+    if re.search(r'\b(status|system status|update de|eval status)\b', ml):
         return ('Sab smooth: %d providers ready, swarm %s (3000 agents), eval %s, '
                 'colony %d agents. Bas bolo kya karna hai.'
                 % (len(PROVIDERS), 'ON' if _SWARM_EVAL['on'] else 'OFF',
@@ -4189,7 +4299,7 @@ def god_colony_message(text):
     # u111: GOD CONTROL — system commands = direct action (normal chat se pehle)
     _ctrl = god_control(msg)
     if _ctrl:
-        return {'ok': True, 'msg': msg, 'responders': 1, 'note': _ctrl}
+        return {'ok': True, 'msg': msg, 'responders': 1, 'note': _ctrl, 'ctrl': True}
     # u76: ASSIGNMENT — "<Name> ko <kaam> [karo/lagao]" ya "...lagao/assign" → usi agent pe TURANT kaam + INSTANT confirm
     _kw = re.search(r'\b(?:lagao|laga\s*(?:do|de|na|raha|rahi)|assign(?:\s*karo)?|kam\s*pe\s*laga|'
                     r'kaam\s*pe\s*laga|task\s*lagao|pe\s*laga\s*do)\b', msg_l)
