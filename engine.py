@@ -613,7 +613,7 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
             try:
                 r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
                                   headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
-                                  timeout=(10 if lane == 'interactive' else 30))   # u76c: dead provider = FAST fail (30s hang = chat slow!)
+                                  timeout=(10 if lane == 'interactive' else (75 if max_tokens >= 600 else 30)))   # u99: CODE-gen (≥600tok) = 75s — 10s me code possible NAHI tha!
                 _llm_last[name] = time.time()
                 j = r.json()
                 if j.get('error'): raise RuntimeError(str(j['error'])[:60])
@@ -1870,14 +1870,14 @@ def _llm_eval(prompt, tokens, need_code=False):
             'grex-kimik4', 'kilo-glm53', 'grex-maverick', 'kilo-lightning',
             'grex-nemo550', 'ai-horde-qwen4', 'ai-horde-qwen3-80b']
     for _ in range(2):
-        r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
+        r = str(call_llm(prompt, tokens, lane='bg', tries=_TRY)) or ''   # u99: bg lane (30/75s) — interactive10s = code-timeout death
         if _valid(r):
             return r
     try:
         time.sleep(15)   # u92:62→15s — ARC run ko ghanton me na gire (invalid-retry fast)
     except Exception:
         pass
-    r = str(call_llm(prompt, tokens, lane='interactive', tries=_TRY)) or ''
+    r = str(call_llm(prompt, tokens, lane='bg', tries=_TRY)) or ''   # u99
     return r if _valid(r) else ''
 
 
