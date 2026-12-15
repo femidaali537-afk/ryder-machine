@@ -1684,6 +1684,28 @@ if not DASHBOARD_SYNC:
     print('⚠️ DASHBOARD DRIFT: DASHBOARD_HTML != dashboard.html — sync karo!')
 
 
+@app.route('/api/bulk-jobs')
+def api_bulk_jobs():
+    """💼 u115c: live bulk-job list — kaun si done/running/queued (title+stream+agent)."""
+    jobs = (engine.state.get('world') or {}).get('bulkJobs') or []
+    def row(j):
+        return {'id': j.get('id'), 'stream': j.get('stream'), 'tier': j.get('tier'),
+                'status': j.get('status'), 'title': str(j.get('title') or '')[:110],
+                'agent': j.get('agent'), 'done': str(j.get('done') or '')[:110]}
+    done = [row(j) for j in jobs if j.get('status') == 'done'][-25:]
+    running = [row(j) for j in jobs if j.get('status') == 'running']
+    queued = [row(j) for j in jobs if j.get('status') == 'queued'][-40:]
+    you = [row(j) for j in jobs if j.get('tier') == 'you'][-10:]
+    w = engine.state.get('world') or {}
+    return jsonify({'ok': True,
+                    'summary': {'done': int(w.get('bulkDone', 0)),
+                                'failed': int(w.get('bulkFailed', 0)),
+                                'running': len(running), 'queued': len(queued),
+                                'streams': 6, 'autoPct': 95, 'youPct': 5},
+                    'done': list(reversed(done)), 'running': running,
+                    'queuedTail': list(reversed(queued)), 'yourJobs': you})
+
+
 @app.route('/api/charter')
 def api_charter():
     """u112: Charter board — bests + targets + capacity army + swarm + eval state."""
