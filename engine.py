@@ -547,6 +547,13 @@ def _swarm_boot_once():
         return 0
 
 
+# u106: ROLE-POOL SPLIT (architecture directive) — SOLVERS/CRITICS = non-grex first,
+# grex = MERGE/TIE-BREAKER role only (fallback position yahan = quota bachao).
+_ROLE_SOLVER_TRIES = ['kilo-supervl', 'kilo-lightning', 'kilo-ultra550', 'kilo-solar',
+                      'kilo-auto', 'nim-minimax', 'ai-horde-qwen4', 'ai-horde-llama',
+                      'grex-kimik4', 'grex-glm53', 'grex-dsv4', 'grex-dsr2', 'grex-auto']
+
+
 def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
     if _ITEM_BUDGET.get('left') is not None:
         if _ITEM_BUDGET['left'] <= 0:
@@ -577,11 +584,15 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
     if lane == 'interactive':
         _ls = state['world']['llmStats']
 
+        _trank = {nm: i for i, nm in enumerate(tries or [])}   # u106: role rank
         def _ikey(i):
             nm = PROVIDERS[i][0]
             cooling = float(_ls.get(nm, {}).get('coolUntil', 0) or 0) > time.time()
             gapped = (time.time() - _llm_last.get(nm, 0)) < PROVIDERS[i][3]
-            return (cooling, gapped, _ls.get(nm, {}).get('msAvg', 1500))
+            # u106: cooling/gapped > ROLE (tries order) > speed — tries bahar wale
+            # sab piche (len rank) = grex kabhi solver na banе jab tak non-grex alive
+            return (cooling, gapped, _trank.get(nm, len(_trank)),
+                    _ls.get(nm, {}).get('msAvg', 1500))
         # ⚠️ pehle gapped/cooling ko PICHE karo — warna basi (just-used) providers
         # pehle aati thi, sab skip → interactive hamesha khali return karta tha!
         order = sorted(order, key=_ikey)
@@ -3511,8 +3522,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 f"points do — sirf apna best contribution, zero filler. Fact na pata ho toh "
                 f"'pakka nahi pata'. "
                 f"(Hindi/Hinglish professional, RESULT-ONLY)", 420, lane='interactive',
-                tries=['grex-kimik4', 'grex-dsv4', 'grex-glm53', 'grex-dsr2', 'grex-auto',
-                       'nim-minimax', 'ai-horde-qwen4', 'ai-horde-llama'])) or ''
+                tries=_ROLE_SOLVER_TRIES)) or ''
         except Exception:
             ans = ''
         if _meta_bad(ans) or _gib(ans):
@@ -3536,7 +3546,8 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 f"hallucinated numbers, galat logic, missing edge cases, contradiction. "
                 f"TASK: {str(task)[:250]}\nCANDIDATE:\n{_cand[:1500]}\n"
                 f"FORMAT: har line '- <flaw> (fix: ...)' (max4 lines). Koi flaw NAHI ho toh "
-                f"'CLEAN' likho. (Hindi/English mix)", 300, lane='interactive')) or ''
+                f"'CLEAN' likho. (Hindi/English mix)", 300, lane='interactive',
+                tries=_ROLE_SOLVER_TRIES)) or ''
         except Exception:
             note = ''
         if _meta_bad(note) or _gib(note):
