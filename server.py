@@ -1732,6 +1732,65 @@ def api_wellknown_x402():
     })
 
 
+@app.route('/mcp', methods=['POST'])
+def api_mcp():
+    """u119: MCP streamable-http endpoint (stateless) — AI agents ke discovery ke liye.
+    tools/list = FREE (registry/discovery). tools/call = honest HTTP402 payment gate
+    (x402 se hi asli output). Registry publish ke liye ye URL publicly speak karna chahiye."""
+    body = request.get_json(silent=True) or {}
+    mid = body.get('id')
+    method = str(body.get('method') or '')
+    params = body.get('params') or {}
+
+    def ok(result):
+        return jsonify({'jsonrpc': '2.0', 'id': mid, 'result': result})
+
+    if method == 'initialize':
+        return ok({
+            'protocolVersion': str(params.get('protocolVersion') or '2025-06-18'),
+            'capabilities': {'tools': {}},
+            'serverInfo': {'name': 'x402-earnings-api', 'version': '1.0.0'},
+            'instructions': 'Pay-per-call AI API over x402 (HTTP 402, USDC Base+Solana, PayAI). '
+                            'tools/list is free discovery. tools/call returns the exact402 '
+                            'payment instructions (price + URL); after paying via any x402 '
+                            'client, POST to that URL for the real output.'})
+    if method in ('notifications/initialized', 'notifications/cancelled', 'notifications/roots/list_changed'):
+        return '', 202
+    if method == 'ping':
+        return ok({})
+    if method == 'tools/list':
+        tools = []
+        for p, pr, d, *_ in PAID_SERVICES:
+            tools.append({
+                'name': p.rsplit('/', 1)[-1],
+                'description': ('%s. $%s USDC per call via x402.' % (d, pr))[:200],
+                'inputSchema': {'type': 'object',
+                                'properties': {'prompt': {'type': 'string', 'description': 'main input'},
+                                               'topic': {'type': 'string', 'description': 'topic (alt input)'}},
+                                'required': ['prompt']}})
+        return ok({'tools': tools})
+    if method == 'tools/call':
+        nm = str(params.get('name') or '')
+        hit = next((row for row in PAID_SERVICES if row[0].rsplit('/', 1)[-1] == nm), None)
+        if not hit:
+            return jsonify({'jsonrpc': '2.0', 'id': mid,
+                            'error': {'code': -32602, 'message': 'unknown tool: ' + nm}})
+        p, pr, d = hit[0], hit[1], hit[2]
+        live = os.environ.get('RENDER_EXTERNAL_URL') or 'https://x402-earnings-api-cx2o.onrender.com'
+        msg = ('HTTP 402 Payment Required — pay $%s USDC (Base eip155:8453 or Solana) via '
+               'facilitator %s, then POST %s with header X-PAYMENT (x402 payload) and your JSON '
+               'body {"prompt": "..."}. No API keys. Details: %s/api/x402-info — tool: %s (%s)'
+               % (pr, FACILITATOR, live + p, live, nm, d))
+        return ok({'content': [{'type': 'text', 'text': msg}], 'isError': False})
+    return jsonify({'jsonrpc': '2.0', 'id': mid,
+                    'error': {'code': -32601, 'message': 'method not found: ' + method}})
+
+
+@app.route('/mcp', methods=['GET', 'DELETE'])
+def api_mcp_unsupported():
+    return ('', 405, {'Allow': 'POST'})
+
+
 @app.route('/llms.txt')
 def api_llms_txt():
     """u117: llms.txt — AI crawlers ko endpoint-index (markdown) — agent-discovery."""
