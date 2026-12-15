@@ -2582,6 +2582,16 @@ def arc_synthesize(task, max_tries=6):   # u96:8→6 REVERT (50min=quota-burn; u
             if not code or 'def transform' not in code:
                 fb = 'def transform(grid) missing ya code extract nahi hua'
                 continue
+        # u100: PROMPT-PARROT reject — code me prompt-phrases aa gaye toh invalid
+        _echo_phrases = ('likho jo har TRAIN', 'RULE kya hai', 'that exactly matches',
+                         'EXACT output de', 'STEP-A', 'program SYNTHESIS expert')
+        if any(ph in code for ph in _echo_phrases):
+            fb = 'ECHO: code me prompt-phrases (parrot) — retry'
+            continue
+        # prose-as-code: return hi nahi = narration
+        if 'return' not in code:
+            fb = 'PROSE: code me return nahi (narration likhi)'
+            continue
         # u94: ECHO-REPAIR — model ne prompt-line hi def banaya
         # (`def transform(grid) that exactly matches...` = no colon → SyntaxError).
         if 'def transform(grid):' not in code:
