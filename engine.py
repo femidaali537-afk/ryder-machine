@@ -625,7 +625,9 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
         try: _LLM_BG_SEM.acquire(timeout=15)
         except Exception: pass
     try:
-        _win = 14 if lane == 'interactive' else 8
+        # u110: bg window 8->24 — 55 providers me se sirf 8 try = stampede+cooling me
+        # sab None -> 33/50 EMPTY (GPQA-army run root cause). Zyada window = kam empty.
+        _win = 14 if lane == 'interactive' else 24
         _seen_hosts = set()
         _gap_skip = [False]
 
@@ -2297,6 +2299,12 @@ def _eval_ensemble(q, lang='', strong=False, extra_votes=None, mc=None):   # u89
                       'grex-ernie', 'grex-particle', 'grex-ling', 'grex-flint',
                       'nim-qwen4', 'nim-nemo550', 'nim-supervl', 'grex-auto']
     def _one(fi):
+        # u110: JITTER — 10 members EK saath provider par = gap-stampede -> empty.
+        # 0.4s fi-spread = gaps thoda refresh, circuit kam open hote.
+        try:
+            time.sleep(fi * 0.4)
+        except Exception:
+            pass
         # u89w QUOTA-SPREAD-2: har member ka APNA grex primary (50 calls/model/run = SAFE)
         fam = [_PRIMARIES[fi % len(_PRIMARIES)],
                ['nim-qwen4', 'nim-supervl', 'nim-lightning', 'nim-nemo550'][fi % 4],   # u109: NIM 0-1s tier
