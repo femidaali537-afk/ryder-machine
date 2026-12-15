@@ -1398,6 +1398,7 @@ def load_history():
     migrate_world()
     threading.Thread(target=action_loop, daemon=True).start()
     threading.Thread(target=snapshot_loop, daemon=True).start()
+    threading.Thread(target=bulk_jobs_loop, daemon=True).start()   # 💼 u115: 24/7 bulk earn jobs
     print('🐍 COLONY ENGINE (PYTHON!) started —', res, '| schema v', SCHEMA_VERSION)
     return res
 
@@ -1737,6 +1738,143 @@ def earn_focus_cycle(agent):
     if out:
         say(agent, f'💰 NAAYA PAISA tareeka: {str(out)[:90]}', 'earn')
     return out
+
+# ════════════════════════════════════════════════════════
+# 💼 u115 BULK-EARN-JOBS — 24/7 pipeline, 95% agents / 5% USER
+# ════════════════════════════════════════════════════════
+# Har job = chhota free-tier kaam jiska OUTPUT real earn-pipelines me jaata
+# hai (promo/listing/strategy/content/asset). REAL paisa = sirf on-chain
+# wallets (honesty: kaam ≠ rupees jab tak settle na ho).
+BULK_STREAMS = {
+    'x402-outreach': 'PayAI bazaar listing / API promo draft',
+    'content-drip':  'SEO/social post — visibility badhane ke liye',
+    'code-ship':     'naya paid-endpoint idea + chhota spec',
+    'deal-hunt':     'naya USDC-earning strategy',
+    'community':     'forum/comment draft (backlink/visibility)',
+    'asset-build':   'template/doc asset (repo/bazaar ke liye)',
+}
+
+
+def bulk_jobs_topup(target=30):
+    """Queue bulk banaye rakho — har 20me se 1 job = 'you' tier (5% USER),
+    baaki 95% = 'auto' (agents khud chalate hain, koi approval nahi)."""
+    w = state['world']
+    jobs = w.setdefault('bulkJobs', [])
+    live = [j for j in jobs if j.get('status') in ('queued', 'running')]
+    need = max(0, int(target) - len(live))
+    streams = list(BULK_STREAMS)
+    made = 0
+    for _ in range(need):
+        n_total = len(jobs) + 1
+        tier = 'you' if (n_total % 20 == 0) else 'auto'
+        st = streams[(n_total * 7) % len(streams)]
+        if tier == 'you':
+            title = 'USER 5%%: %s — tumhara chhota action (approve/post/verify)' % st
+        else:
+            title = '%s: %s' % (st, BULK_STREAMS[st])
+        jobs.append({'id': 'BJ%04d' % n_total, 'stream': st, 'tier': tier,
+                     'title': title, 'status': 'queued', 't': now(),
+                     'agent': None, 'done': None})
+        made += 1
+    w['bulkJobs'] = jobs[-400:]
+    return made
+
+
+def _bulk_job_run(j):
+    """Ek bulk job = EK chhota bg LLM step (BG_HOUR_CAP ke under) + output
+    seedha existing earn-store me (promo/strategy/ideas/deal)."""
+    try:
+        pool = [a for a in (state.get('agents') or []) if a.get('name')]
+        if not pool:
+            return
+        a = random.choice(pool)
+        j['status'] = 'running'
+        j['agent'] = str(a.get('name'))
+        j['runT'] = now()
+        st = str(j.get('stream'))
+        out = ''
+        if st == 'x402-outreach':
+            out = str(call_llm('Ek nayi API listing ka TITLE + 1-line pitch likho '
+                               '(PayAI bazaar jaisi jagah ke liye). Sirf 2 line.', 120, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning', 'ai-horde-llama'], lane='bg') or '')
+            if out:
+                state['world'].setdefault('promoPosts', []).append(
+                    {'post': out[:300], 'agent': a['name'], 't': now(), 'src': 'bulk'})
+        elif st == 'deal-hunt':
+            out = str(call_llm('Ek NAYA chhota tareeka batao jisse free-tier se USDC aaye '
+                               '(15 words). Sirf idea.', 100, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning', 'ai-horde-llama'], lane='bg') or '')
+            if out:
+                state['world'].setdefault('earnStrategies', []).append(
+                    {'agent': a['name'], 'idea': out[:250], 't': now(), 'status': 'new', 'src': 'bulk'})
+        elif st == 'code-ship':
+            out = str(call_llm('Ek naya paid-API endpoint ka NAME + 1-line kya karta hai '
+                               '(2 line max).', 100, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning', 'ai-horde-llama'], lane='bg') or '')
+            if out:
+                state['world'].setdefault('endpointIdeas', []).append(
+                    {'idea': out[:250], 't': now(), 'agent': a['name']})
+        elif st == 'content-drip':
+            out = str(call_llm('Ek SEO post ka title + hook line (2 line, Hinglish).', 110, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning', 'ai-horde-llama'], lane='bg') or '')
+        elif st == 'community':
+            out = str(call_llm('Ek helpful 1-line comment draft jo visibility de '
+                               '(API/dev community ke liye).', 100, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning', 'ai-horde-llama'], lane='bg') or '')
+        else:  # asset-build
+            out = str(call_llm('Ek useful template/doc ka FILENAME + 1-line andar kya hai. '
+                               '2 line.', 100, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning', 'ai-horde-llama'], lane='bg') or '')
+        if st in ('content-drip', 'community', 'asset-build') and out:
+            state['world'].setdefault('contentAssets', []).append(
+                {'kind': st, 'text': out[:250], 't': now(), 'agent': a['name']})
+        j['status'] = 'done' if out and len(out) > 15 else 'failed'
+        j['done'] = str(out)[:160]
+        j['t2'] = now()
+        w = state['world']
+        w['bulkDone'] = int(w.get('bulkDone', 0)) + (1 if j['status'] == 'done' else 0)
+        w['bulkFailed'] = int(w.get('bulkFailed', 0)) + (1 if j['status'] == 'failed' else 0)
+    except Exception as e:
+        j['status'] = 'failed'
+        j['done'] = 'err: ' + str(e)[:80]
+        log_error('bulk_job', e)
+
+
+def bulk_jobs_step(k=3):
+    """Queued AUTO jobs claim karke chalao (eval-busy ho toh ruk jao —
+    single-run spirit + capacity decay guard). 'you'-tier KABHI auto nahi."""
+    if _eval_busy():
+        return 0
+    jobs = state['world'].get('bulkJobs') or []
+    q = [j for j in jobs if j.get('status') == 'queued' and j.get('tier') == 'auto'][:int(k)]
+    for j in q:
+        threading.Thread(target=_bulk_job_run, args=(j,), daemon=True).start()
+    return len(q)
+
+
+def bulk_jobs_loop():
+    """24/7 runner — topup(30) + step(3) har ~3 min. Idempotent (double-boot safe)."""
+    if state.get('_bulkLoop'):
+        return
+    state['_bulkLoop'] = True
+    while True:
+        try:
+            bulk_jobs_topup(30)
+            bulk_jobs_step(3)
+        except Exception as e:
+            log_error('bulk_loop', e)
+        time.sleep(180)
+
+
+def bulk_earn_status():
+    """Status = honest: kaam (output) ALAG, REAL paisa = sirf wallet balances."""
+    jobs = state['world'].get('bulkJobs') or []
+    n_q = sum(1 for j in jobs if j.get('status') == 'queued' and j.get('tier') == 'auto')
+    n_run = sum(1 for j in jobs if j.get('status') == 'running')
+    n_done = int(state['world'].get('bulkDone', 0))
+    n_fail = int(state['world'].get('bulkFailed', 0))
+    you = [j for j in jobs if j.get('tier') == 'you' and j.get('status') == 'queued'][-5:]
+    return {'queued': n_q, 'running': n_run, 'done': n_done, 'failed': n_fail,
+            'autoPct': 95, 'youPct': 5, 'streams': len(BULK_STREAMS),
+            'yourJobs': [j.get('title') for j in you],
+            'note': 'Kaam = output/assets (honesty: jab tak wallet me settle na ho, '
+                    'rupees NAHI. REAL = /api/earn/real). 24/7 chalta hai — 95% agents, '
+                    '5% tumhare chhote action.'}
+
 
 def _earn_clean(lst, key):
     """Junk entries filter (fallback/meta leak bachne se pehle hi!)"""
@@ -4331,6 +4469,20 @@ def god_control(msg):
                 % (len(PROVIDERS), 'ON' if _SWARM_EVAL['on'] else 'OFF',
                    len(state.get('agents') or []),
                    'chalu hai' if _eval_busy() else 'free hai'))
+    # u115: BULK JOBS status
+    if re.search(r'\b(bulk jobs?|jobs? status|kaam kya chal|earning jobs|job pipeline)\b', ml):
+        b = bulk_earn_status()
+        _y = (' | tumhare %d%%: %s' % (b['youPct'], '; '.join(b['yourJobs'][:2]))) if b['yourJobs'] else ''
+        return ('Bulk jobs 24/7: %d done, %d chal rahi, %d queued (95%% agents / 5%% tum) — '
+                '6 streams, har ~3 min nayi topup%s. Paisa honest: wallet me settle hua = REAL.'
+                % (b['done'], b['running'], b['queued'], _y))
+    # u115: 5% USER queue
+    if re.search(r'\b(5 percent|paanch percent|tumhare liye|mere liye kya|user ka kaam|mera kaam kya)\b', ml):
+        b = bulk_earn_status()
+        if b['yourJobs']:
+            return ('Tumhara 5% (bas itna hi): ' + ' · '.join(b['yourJobs']) +
+                    ' — baki 95% agents khud kar rahe hain. Bolo kaun sa karoon.')
+        return ('Tumhara 5% abhi khali hai — koi approval/action pending nahi. 95% agents chal rahe hain.')
     # ── AGENTS COUNT ──
     if re.search(r'\b(kitne agents|agents kitne|colony kitne|total agents)\b', ml):
         return 'Abhi colony me %s agents hain — sab apni marzi se kaam pe lage hain.' % (
@@ -5034,6 +5186,7 @@ def start():
         log_error('backfill', e)
     threading.Thread(target=action_loop, daemon=True).start()
     threading.Thread(target=snapshot_loop, daemon=True).start()
+    threading.Thread(target=bulk_jobs_loop, daemon=True).start()   # 💼 u115: 24/7 bulk earn jobs
     threading.Thread(target=training_campaign, daemon=True).start()   # 🎖️ auto training!
     threading.Thread(target=rollcall_loop, daemon=True).start()   # u82: full-activation roll-call
     # ⚡ MEMORY FIX: buffer sirf last 5000 (archives me POORI history safe!)
