@@ -587,7 +587,12 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
         def _attempt(i, ignore_gap=False):
             name, url, model, gap, sk, ek = PROVIDERS[i]
             if ek and not key_for(PROVIDERS[i]): return None
-            if not ignore_gap and time.time() - _llm_last.get(name, 0) < gap:
+            # u98: EVAL-time gap CAP — fast eval pace me28-60s gaps = pool exhaustion
+            # → 'sare provider fail' (aaj ka ARC root cause). Budget active ho toh gap≤8s.
+            _gap = gap
+            if _ITEM_BUDGET.get('left') is not None and gap > 8:
+                _gap = 8
+            if not ignore_gap and time.time() - _llm_last.get(name, 0) < _gap:
                 _gap_skip[0] = True
                 return None
             _host = url.split('/')[2]
