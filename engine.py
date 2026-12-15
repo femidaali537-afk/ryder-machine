@@ -2256,13 +2256,13 @@ def _eval_ensemble(q, lang='', strong=False, extra_votes=None):   # u89x + u102:
         _mt = 1000 if (strong and not _MC) else 600   # u91: MATH = lambi complete solution
         raw = ''
         try:
-            raw = str(call_llm(prompt, _mt, tries=fam, lane='interactive')) or ''
+            raw = str(call_llm(prompt, _mt, tries=fam, lane='bg')) or ''   # u103: bg(30/75s) — interactive10s = reasoning-timeout death!
         except Exception:
             raw = ''
         if not raw.strip():                     # u67: ek member-retry (cooldown se bachaa)
             time.sleep(2)
             try:
-                raw = str(call_llm(prompt, _mt, tries=fam, lane='interactive')) or ''
+                raw = str(call_llm(prompt, _mt, tries=fam, lane='bg')) or ''
             except Exception:
                 raw = ''
         sol = clean_llm(raw) or ''
