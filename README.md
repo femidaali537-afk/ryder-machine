@@ -10,6 +10,28 @@ npm install
 npm start          # → http://localhost:3000
 ```
 
+## 💰 PAY PER CALL (x402 — USDC, no keys/accounts)
+
+Live: **https://x402-earnings-api-cx2o.onrender.com** — send any x402 client
+(`@x402/fetch`); it auto-pays on **HTTP 402** and returns the result.
+
+| Endpoint | Price | Endpoint | Price |
+|---|---|---|---|
+| `POST /api/llm-chat` | $0.01 | `POST /api/llm-deep` | $0.05 |
+| `POST /api/ad-copy` | $0.10 | `POST /api/pitch-pro` | $0.10 |
+| `POST /api/social-calendar` | $0.10 | `POST /api/email-seq` | $0.15 |
+| `POST /api/seo-pack` | $0.15 | `POST /api/product-desc` | $0.05 |
+| `POST /api/translate` | $0.05 | `POST /api/resume` | $0.20 |
+| `POST /api/write-article` | $0.25 | `POST /api/code-script` | $0.30 |
+| `POST /api/research-brief` | $0.50 | | |
+
+- **Networks**: Base USDC (`eip155:8453`) + Solana USDC · **Facilitator**: PayAI (gas-sponsored)
+- **PayTo**: `0xdf84…92537` (Base) · `Zh35…DgP` (Solana)
+- **Discovery**: every bare route returns **402 + bazaar extension** → PayAI Bazaar
+  catalogs each route **~1 min after its first settled payment** (no submit form —
+  listing = consequence of first sale).
+- Try: `curl -X POST https://x402-earnings-api-cx2o.onrender.com/api/llm-chat -H 'Content-Type: application/json' -d '{"prompt":"hi"}'` → **402 + price**.
+
 ## 📡 Endpoints
 
 | Endpoint | What it does |

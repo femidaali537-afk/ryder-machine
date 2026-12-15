@@ -151,7 +151,10 @@ def x402_challenge(path, price_usd):
     amount = str(int(round(float(price_usd) * 1e6)))  # USDC 6 decimals!
     chal = {
         'x402Version': 2, 'error': 'Payment Required',
-        'resource': {'url': 'https://x402-earnings-api.onrender.com' + path, 'description': 'x402 paid service', 'mimeType': ''},
+        # u116: resource.url = CATALOG KEY (bazaar) — LIVE host zaruri (old =503 dead!)
+        'resource': {'url': (os.environ.get('RENDER_EXTERNAL_URL') or
+                             'https://x402-earnings-api-cx2o.onrender.com') + path,
+                     'description': 'x402 paid service', 'mimeType': ''},
         'accepts': [
             {'scheme': 'exact', 'network': 'eip155:8453', 'amount': amount, 'asset': USDC_BASE,
              'payTo': SHOP_WALLETS['evm'], 'maxTimeoutSeconds': 300, 'extra': {'name': 'USD Coin', 'version': '2'}},
