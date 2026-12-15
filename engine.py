@@ -1853,11 +1853,11 @@ def bulk_jobs_loop():
     state['_bulkLoop'] = True
     while True:
         try:
-            bulk_jobs_topup(30)
-            bulk_jobs_step(3)
+            bulk_jobs_topup(90)     # u115b: bulk volume 30→90
+            bulk_jobs_step(8)       # har tick me 8 jobs (≈8 calls/3min ≪ BG_HOUR_CAP)
         except Exception as e:
             log_error('bulk_loop', e)
-        time.sleep(180)
+        time.sleep(150)
 
 
 def bulk_earn_status():
@@ -4469,6 +4469,13 @@ def god_control(msg):
                 % (len(PROVIDERS), 'ON' if _SWARM_EVAL['on'] else 'OFF',
                    len(state.get('agents') or []),
                    'chalu hai' if _eval_busy() else 'free hai'))
+    # u115b: BULK START — turant bada batch (loop ka intezar mat karo)
+    if re.search(r'\b(bulk (?:start|badhao|chalao|shuru|bada)|jaldi shuru|bulk badhao do)\b', ml):
+        m = bulk_jobs_topup(90)
+        n = bulk_jobs_step(8)
+        return ('Shuru! %d nayi jobs queue me + abhi %d khud chal di (95%% agents). '
+                'Har 2.5 min aur 8 — 24/7 chalta rahega. Apna 5%% queue dekhne ke liye '
+                'bolo: mere liye kya.' % (m, n))
     # u115: BULK JOBS status
     if re.search(r'\b(bulk jobs?|jobs? status|kaam kya chal|earning jobs|job pipeline)\b', ml):
         b = bulk_earn_status()
