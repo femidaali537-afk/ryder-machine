@@ -1710,6 +1710,49 @@ def api_bulk_jobs():
                     'queuedTail': list(reversed(queued)), 'yourJobs': you})
 
 
+@app.route('/.well-known/x402')
+@app.route('/.well-known/x402.json')
+def api_wellknown_x402():
+    """u117: discovery manifest — AI crawlers/directories (`.well-known/x402`) ke liye.
+    Competitor listings sab yahi link karte hain — hamara bhi live."""
+    live = os.environ.get('RENDER_EXTERNAL_URL') or 'https://x402-earnings-api-cx2o.onrender.com'
+    return jsonify({
+        'vendor': 'x402-earnings-api',
+        'description': '13 pay-per-call AI endpoints (LLM, articles, SEO, resumes, code) — '
+                       'USDC on Base + Solana via PayAI, no keys/accounts.',
+        'x402Version': 2,
+        'facilitator': FACILITATOR,
+        'networks': ['eip155:8453', 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1'],
+        'payTo': {'base_usdc': SHOP_WALLETS['evm'], 'sol_usdc': SHOP_WALLETS['solana']},
+        'docs': 'https://github.com/femidaali537-afk/x402-earnings-api',
+        'resources': [
+            {'url': live + p, 'method': 'POST', 'price': '$' + str(pr),
+             'amount': str(int(round(pr * 1e6))), 'asset': 'USDC', 'description': d}
+            for p, pr, d, *_ in PAID_SERVICES],
+    })
+
+
+@app.route('/llms.txt')
+def api_llms_txt():
+    """u117: llms.txt — AI crawlers ko endpoint-index (markdown) — agent-discovery."""
+    live = os.environ.get('RENDER_EXTERNAL_URL') or 'https://x402-earnings-api-cx2o.onrender.com'
+    NL = chr(10)
+    rows = NL.join('| `' + p + '` | $' + str(pr) + ' | ' + d + ' |'
+                   for p, pr, d, *_ in PAID_SERVICES)
+    txt = NL.join([
+        '# x402-earnings-api', '',
+        '> Pay-per-call AI API: HTTP 402 + USDC (Base & Solana) via PayAI. No API keys, no accounts.', '',
+        'Base URL: ' + live,
+        'Pricing: $0.01-$0.50 per call.',
+        'How to pay: send any x402 client (@x402/fetch) - it auto-pays on 402.',
+        'Manifest: ' + live + '/.well-known/x402.json',
+        'Info: ' + live + '/api/x402-info', '',
+        '## Endpoints (POST, JSON body with prompt/topic)', '',
+        '| Endpoint | Price | What it does |', '|---|---|---|',
+        rows, ''])
+    return txt, 200, {'Content-Type': 'text/plain; charset=utf-8'}
+
+
 @app.route('/api/charter')
 def api_charter():
     """u112: Charter board — bests + targets + capacity army + swarm + eval state."""
