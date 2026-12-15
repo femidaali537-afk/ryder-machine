@@ -2631,9 +2631,11 @@ def eval_arcagi2(n_tasks=8):
                 task = json.load(f)
         except Exception:
             continue
+        _ITEM_BUDGET['left'] = 40   # u98: per-item budget → gap-cap active (sare-provider-fail fix)
         r = arc_synthesize(task)
         if not r.get('ok'):
             r = arc_synthesize(task)   # u89f: independent SECOND attempt (pass@2 effect)
+        _ITEM_BUDGET['left'] = None
         if not r.get('ok'):
             detail.append({'id': fn[:12], 'ok': False, 'stage': 'train_gate_fail',
                            'tries': r.get('tries'), 'fb': str(r.get('fb') or '')[:90]})
