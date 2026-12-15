@@ -3,7 +3,7 @@ x402-earnings-api — COLONY ENGINE (PYTHON! 🐍)
 Full freewill swarm: courses, dreams, own work, swarm ops, self-improvement,
 immutable control plane, 5-wallet bank, chat history NEVER lost!
 """
-import json, time, random, threading, gzip, base64, re, os, traceback, subprocess
+import json, time, random, threading, gzip, base64, re, os, traceback, subprocess, hashlib
 from datetime import datetime, timezone
 import requests
 
@@ -3121,6 +3121,10 @@ def agent_work(name, task=''):
     if not a:
         return None
     task = str(task or pick(WORK_TASKS))[:200]
+    # u105: LEASE — same (agent+task) double-dispatch = EK hi chalega (chat+loop collision, rehydration)
+    _wk = 'work:' + str(a.get('id') or a['name']) + ':' + task_hash(task)
+    if not lease_claim(_wk):
+        return None
     plan, tool_used, result, verified, tries = '', '', '', False, 0
     # ── STAGE 1: PLAN (decompose!) ──
     try:
@@ -3177,6 +3181,7 @@ def agent_work(name, task=''):
     a.setdefault('memory', []).append(
         f"Work protocol: '{task[:60]}' → {'verified' if verified else 'pending'} ({tries} tries)")
     a['memory'] = a['memory'][-25:]
+    lease_release(_wk, done=True)   # u105: done → 5min idempotency window
     return {'ok': True, 'task': task, 'plan': plan, 'tool': tool_used,
             'verified': bool(verified), 'tries': tries}
 
@@ -4074,15 +4079,57 @@ def personal_chat(agent_name, message):
     return {'ok': True, 'agent': agent['name'], 'reply': reply, 'steps': steps, 'history': conv[-20:]}
 
 
+# ── u105: ARCHITECTURE DIRECTIVE — lease/TTL + task_hash idempotency (system-level, NO prompting) ──
+_LEASE = {}          # key -> expiry ts (atomic claim)
+_LEASE_DONE = {}     # key -> done ts (recent-completion dedup window)
+_LEASE_LOCK = threading.Lock()
+_LEASE_TTL = 28      # 25-30s per directive — stuck worker = auto-release
+_DONE_TTL = 300      # same task 5min dubara NAHI (idempotency)
+
+
+def task_hash(*parts):
+    """Deterministic dedup id — same content = same hash (idempotency key)."""
+    return hashlib.sha1('|'.join(str(x) for x in parts).encode('utf-8', 'ignore')).hexdigest()[:16]
+
+
+def lease_claim(key, ttl=_LEASE_TTL):
+    """ATOMIC claim: ek hi worker jeetega. Lease expire (crash) = auto-release.
+    Recently DONE bhi block karta hai (double-run idempotency)."""
+    with _LEASE_LOCK:
+        t = time.time()
+        for k in [k for k, v in _LEASE.items() if v <= t]:
+            _LEASE.pop(k, None)                      # expired (stuck/crash) → free
+        if key in _LEASE:
+            return False                             # koi aur chala raha hai
+        if key in _LEASE_DONE and _LEASE_DONE[key] > t - _DONE_TTL:
+            return False                             # abhi hi done hua → skip
+        _LEASE[key] = t + ttl
+        return True
+
+
+def lease_release(key, done=False):
+    """Claim chhodo; done=True = ab isko DONE_TTL tak dobara mat chalao."""
+    with _LEASE_LOCK:
+        _LEASE.pop(key, None)
+        if done:
+            _LEASE_DONE[key] = time.time()
+
+
 def god_tasks_list():
     """GOD ke TASKS — jitne chaho utne tasks!"""
     return state['world'].setdefault('godTasks', [])
 
 
 def god_task_create(task):
-    """Naya TASK — agents apni marzi se kaam karenge!"""
+    """Naya TASK — agents apni marzi se kaam karenge!
+    u105: task_hash idempotency — SAME text recently active hai toh WOHI return
+    (double-tick/rehydration se duplicate task + duplicate nudge NAHI)."""
+    _h = task_hash('task', str(task)[:600].lower().strip())
+    for _t in reversed(god_tasks_list()):
+        if _t.get('hash') == _h and _t.get('status') == 'active':
+            return _t
     t = {'id': 'task-' + str(len(god_tasks_list()) + 1) + '-' + str(int(time.time()))[-5:],
-         'task': str(task)[:600], 'by': 'GOD 🙏', 'at': now(), 'status': 'active',
+         'hash': _h, 'task': str(task)[:600], 'by': 'GOD 🙏', 'at': now(), 'status': 'active',
          'contributions': [], 'result': None}
     god_tasks_list().append(t)
     if len(god_tasks_list()) > 50: state['world']['godTasks'] = god_tasks_list()[-50:]
@@ -4091,11 +4138,16 @@ def god_task_create(task):
 
 
 def god_task_contribute(agent):
-    """Agent apni MARZI se active task pe kaam karta hai!"""
+    """Agent apni MARZI se active task pe kaam karta hai!
+    u105: LEASE — check→LLM→append race ab ATOMIC hai (do thread = ek hi jeetega)."""
     tasks = god_tasks_list()
     active = next((t for t in reversed(tasks) if t.get('status') == 'active'), None)
     if not active: return None
+    _ck = 'contrib:' + str(active.get('id')) + ':' + str(agent.get('id') or agent['name'])
+    if not lease_claim(_ck):
+        return None                                  # pehle se chal raha/ho chuka
     if any(c.get('agent') == agent['name'] for c in active.get('contributions', [])):
+        lease_release(_ck, done=True)                # pehle se contributor = done mark
         return None
     prompt = (f"Tum {agent['name']} ho! GOD ka TASK: [{str(active['task'])[:300]}] "
               f"Tumhara skill: {agent.get('skill','')}. "
@@ -4103,6 +4155,7 @@ def god_task_contribute(agent):
     resp = clean_llm(call_llm(prompt, 120))
     entry = {'agent': agent['name'], 'contribution': smart(resp or 'Main is task pe kaam karunga!', 180), 'at': now()}
     active.setdefault('contributions', []).append(entry)
+    lease_release(_ck, done=True)
     return entry
 
 
