@@ -2517,8 +2517,17 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
         attempts = []
         reasons = []   # u70 taxonomy: pass | no_code | syntax | runtime | timeout | wrong_output
         for _s in range(samples):
+            # u108: SAMPLE I/O dikhao — models input-format samjhe bina galat parse
+            # karte the (lcb-0 wrong_output root cause) + truncation fix (6000->16000)
+            _ex = ''
+            if tests:
+                _tc0 = tests[0]
+                _ex = ('\n\nEXAMPLE TEST (iska EXACT format follow karo — input parse aur '
+                       'output EXACTLY aisa hi ho):\nInput:\n' + str(_tc0.get('input', ''))[:300] +
+                       '\nExpected output:\n' + str(_tc0.get('output', ''))[:300])
             prompt = (
                 'Tum COMPETITIVE PROGRAMMER ho. PROBLEM:\n' + str(it.get('question', ''))[:1500] +
+                _ex +
                 '\n\nEk COMPLETE Python program likho jo stdin se input padhta hai aur output '
                 'karta hai. BINA kisi explanation/prose ke — SIRF poora program, ` ```python ` '
                 'se shuru karke ` ``` ` par band. Program HAR test-case ke baad EXIT kare — '
@@ -2565,7 +2574,7 @@ def eval_code_run(bench_id='livecodebench', n_items=6, samples=4):
                     fail_r = 'wrong_output'
                     for tc in tests:
                         try:
-                            p2 = subprocess.run(['python3', '-c', str(prog2)[:6000]],
+                            p2 = subprocess.run(['python3', '-c', str(prog2)[:16000]],   # u108: 6000->16000 (truncation syntax-error bug)
                                                 input=str(tc.get('input', '')),
                                                 capture_output=True, text=True, timeout=6)
                             if p2.returncode != 0:
