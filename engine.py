@@ -2192,23 +2192,18 @@ def ans_eq(truth, out):
     return bool(re.search(r'(?<![\w.])' + re.escape(ans) + r'(?![\w.])', o))
 
 
-def _ans_token(s):
-    """u67: sol se PRIMARY answer token nikalo (MC letter ya number/fraction).
-    Echo/instruction-sol se koi token NAHI (galat vote rukta hai)."""
+def _tok_line(s):
+    """u104: ek line se answer token (u67 logic refactor + lone-letter fix)."""
     s = str(s or '').strip().lower()
     if not s:
         return ''
-    # u89b: PEHLI LINE = jawab (prompt contract) — steps/last-number pollution hatao
-    s = s.split(chr(10))[0].strip()
-    bx = re.findall(r'\\boxed\{([^}]+)\}', str(s or ''))
-    if bx:
-        return str(bx[-1]).strip().strip('$').replace(' ', '')
     if re.search(r'final jawab do|code section|python verification|instruction|verification script', s):
         return ''
     kw = re.findall(r'(?:answer|option|choice|jawab)\s*(?:is|:|=)\s*\(?([a-d])\)?', s)
     if kw:
         return kw[-1]
-    m0 = re.match(r'^[\(\*#\s">]*([a-d])[\.\)\*\s]', s)
+    # u104 FIX: lone letter ALLOWED — 'b'/'B' = valid short answer (pehle DROP ho jaata tha!)
+    m0 = re.match(r'^[\(\*#\s">]*([a-d])(?:[\.\)\*\s]|$)', s)
     if m0:
         return m0.group(1)
     fr = re.findall(r'\d+\s*/\s*\d+', s)
@@ -2220,13 +2215,37 @@ def _ans_token(s):
     return ''
 
 
-def _eval_ensemble(q, lang='', strong=False, extra_votes=None):   # u89x + u102: swarm extra votes
+def _ans_token(s):
+    """u67 + u104: PRIMARY answer token (MC letter ya number/fraction).
+    Echo/instruction-sol se koi token NAHI (galat vote rukta hai).
+    u104: first line (prompt contract) → agar NAHI mila toh LAST line
+    (answer-at-end models) — pehle sirf line1 tha = answer-end = token khaa jaata tha."""
+    s = str(s or '').strip().lower()
+    if not s:
+        return ''
+    bx = re.findall(r'\\boxed\\{([^}]+)\\}', s)
+    if bx:
+        return str(bx[-1]).strip().strip('$').replace(' ', '')
+    lines_ = [l.strip() for l in s.split(chr(10)) if l.strip()]
+    if not lines_:
+        return ''
+    tok = _tok_line(lines_[0])
+    if tok:
+        return tok
+    if len(lines_) > 1:
+        return _tok_line(lines_[-1])
+    return ''
+# end u104 token block
+
+def _eval_ensemble(q, lang='', strong=False, extra_votes=None, mc=None):   # u89x + u102 + u104 mc=FULL-question detect
     """u67: EVAL ensemble — answer-FIRST prompt (no CODE), echo-guard, TOKEN-majority vote.
     (verify_solve ka _ensemble_solve chat ke liye rehta hai — ye eval ke liye alag hai.)"""
     from concurrent.futures import ThreadPoolExecutor
     from collections import Counter
 
-    _MC = bool(re.search(r'choices?:|\([a-d]\)\s*:', str(q), re.I))   # u89n
+    # u104: q=[:600] Choices kaat deta tha (19/100 pos>600) -> 20/100 gateless
+    # -> numeric garbage ('18.5','900') vote jeet-ta tha. Ab caller FULL-question detect.
+    _MC = (bool(re.search(r'choices?:|\([a-d]\)\s*:', str(q), re.I)) if mc is None else bool(mc))   # u89n+u104
     if strong:
         # u89x: MATH = REASONING QUALITY — sirf strong-math reasoners (quota window!)
         _PRIMARIES = ['grex-kimik4', 'grex-glm53', 'grex-kimik4', 'grex-glm53',
@@ -2401,6 +2420,8 @@ def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_ite
         prompt = 'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')'
         if track == 'system':
             # u67: SYSTEM track = eval-ensemble (answer-first, token-majority) — echo-proof
+            # u104: MC detect FULL question se (q=[:600] Choices kaat deta tha -> 20/100 gateless)
+            _mc_full = bool(re.search(r'choices?:|\([a-d]\)\s*:', str(it.get('question', '')), re.I))
             _extra = None
             if _SWARM_EVAL['on']:
                 try:
@@ -2411,7 +2432,7 @@ def eval_run(bench_id, track='raw', n_items=0):   # u64 dual-track | u89r: n_ite
                 except Exception:
                     _extra = None
             try:
-                out = str((_eval_ensemble(q, strong=(bench_id == 'math500'), extra_votes=_extra) or {}).get('sol') or '')
+                out = str((_eval_ensemble(q, strong=(bench_id == 'math500'), extra_votes=_extra, mc=_mc_full) or {}).get('sol') or '')
             except Exception:
                 out = ''
             raw = out
