@@ -3563,6 +3563,8 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
     _stage('merge')
     # 🔀 STEP-3: MERGE — teeno panel MILKE final mature deliverable
     final = ''
+    _verified = False   # u107: swarmKB VERIFIED-only — sirf panel-grounded final KB me jaaye
+    _fx_used = False    # u107: fast-fallback origin = kabhi verified NAHI (hallucination-prone)
     answered = [pp for pp in parts if str(pp.get('answer') or '').strip()]
     if parts and not answered and (pre_res or att_txt or _kb):
         # u46 ladder: panels timeout/fail → EK fast call (diya hua real data) → tabhi honest
@@ -3584,6 +3586,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 _fx.shutdown(wait=False)
             if _fb and not _meta_bad(_fb) and not _gib(_fb):
                 answered = [{'agent': 'COLONY FAST', 'answer': _fb}]
+                _fx_used = True   # u107: fallback-origin — merge self-score se verify NAHI ho sakta
         except Exception:
             pass
     if parts and not answered:
@@ -3662,6 +3665,7 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                 _bs, _bf = _s, _c
         if _bs >= 0:
             final = _bf
+            _verified = (_bs >= 1.0) and not _fx_used   # u107: grounded AND real panels (fallback OUT)
         if not final:
             # u44: ONE strict retry — seedha jawab maango (meta-description = galat)
             try:
@@ -3813,10 +3817,13 @@ def swarm_sandbox(task, n=3, attachments=None, progress=None):
                      f'agents hain (yehi sacchi sankhya hai 🏝️).\n\n' + str(final))
     # 🧠 SHARED SWARM MEMORY (roadmap#3): verified insight = agle agents ka fayda
     try:
-        if final and len(str(final)) > 80 and 'pakka nahi pata' not in str(final)[:140]:
+        # u107: VERIFIED-ONLY (architecture directive) — merge-grounded hi memory banе;
+        # fast-fallback/_fx, honest-uncertainty, low-overlap = KABHI write NAHI.
+        if (_verified and final and len(str(final)) > 80
+                and 'pakka nahi pata' not in str(final)[:140]):
             _kbw = state['world'].setdefault('swarmKB', [])
             _kbw.insert(0, {'t': time.time(), 'task': str(task)[:120],
-                            'insight': str(final)[:300]})
+                            'insight': str(final)[:300], 'v': 1})   # v1 = verified
             del _kbw[40:]
     except Exception:
         pass
