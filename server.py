@@ -1697,10 +1697,11 @@ def api_bulk_jobs():
     queued = [row(j) for j in jobs if j.get('status') == 'queued'][-40:]
     you = [row(j) for j in jobs if j.get('tier') == 'you'][-10:]
     w = engine.state.get('world') or {}
+    n_q = sum(1 for j in jobs if j.get('status') == 'queued')
     return jsonify({'ok': True,
                     'summary': {'done': int(w.get('bulkDone', 0)),
                                 'failed': int(w.get('bulkFailed', 0)),
-                                'running': len(running), 'queued': len(queued),
+                                'running': len(running), 'queued': n_q,
                                 'streams': 6, 'autoPct': 95, 'youPct': 5},
                     'done': list(reversed(done)), 'running': running,
                     'queuedTail': list(reversed(queued)), 'yourJobs': you})

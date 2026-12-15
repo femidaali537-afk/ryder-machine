@@ -1822,7 +1822,18 @@ def _bulk_job_run(j):
         if st in ('content-drip', 'community', 'asset-build') and out:
             state['world'].setdefault('contentAssets', []).append(
                 {'kind': st, 'text': out[:250], 't': now(), 'agent': a['name']})
-        j['status'] = 'done' if out and len(out) > 15 else 'failed'
+        # u115d: thinking-leak junk = reject → EK retry (seedha jawab) → warna failed
+        _junk = bool(re.match(r"(?is)^\s*(here'?s a thinking|thinking process|analysis:|"
+                              r"let'?s think|step\s*1\b|okay,?\s*i'll|sure,?\s*here)", str(out or ''))) \
+            or 'Analyze User Input' in str(out or '') or 'Analyze User Request' in str(out or '')
+        if _junk and out:
+            out = str(call_llm('Seedha jawab do, bina sochne ka process likhe. '
+                               + str(j.get('title', ''))[:120],
+                               110, tries=['nim-lightning', 'nim-qwen4', 'kilo-lightning'],
+                               lane='bg') or '')
+            _junk = _junk and ('Analyze User' in out or re.match(
+                r"(?is)^\s*(here'?s a thinking|thinking process|step\s*1\b)", out or ''))
+        j['status'] = 'failed' if (_junk or len(str(out or '')) <= 15) else 'done'
         j['done'] = str(out)[:160]
         j['t2'] = now()
         w = state['world']
