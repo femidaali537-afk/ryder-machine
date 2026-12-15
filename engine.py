@@ -3915,6 +3915,8 @@ def _god_single_reply(msg):
         a = _best_agent_for(msg)
         ans = agent_smart_answer(a, msg, personality=False)
         if ans:
+            if len(str(msg)) <= 90:   # u114: chhota sawaal = conversation → talking-cap
+                ans = _cut_line(str(ans), 300)
             say(a, ans, 'reply')
     except Exception as e:
         log_error('god_single', e)
@@ -3972,6 +3974,9 @@ def talk_score(verbose=True):
     if not state.get('agents'):
         state['agents'] = [{'id': 't1', 'name': 'Maya', 'vibe': 'friendly',
                             'traits': [], 'persona': {}, 'mood': 'happy'}]
+    # NOTE: test-pool ke names bleed-rubric (Zoya/Sara/Rahul/Rohan) me NAHI hone chahiye —
+    # warna responder ki apni identity = false-positive bleed. (u114 incident: pool me
+    # Zoya/Rohan the → templates apna naam bolti = FAIL dikh gaya = TEST bug, product nahi.)
     _names = re.compile(r'\b(Zoya|Sara|Rahul|Rohan)\b', re.I)
     _intern = re.compile(r'\b(prompt|ctx|system prompt|model name|terminal command)\b', re.I)
     cases = [
@@ -4026,6 +4031,45 @@ def talk_score(verbose=True):
     return {'score': score, 'passed': passed, 'n': len(cases), 'rows': rows}
 
 
+def _colony_brain(msg, k=4, wait=7.0):
+    """u114 COLONY-BRAIN: chat wala agent apne ANDAR se colony (3000) ko SUNTA hai —
+    k diverse agents parallel me 1-line take dete hain (free models, tight wait).
+    Ye INTERNAL context hai — reply me takes kabhi nahi dikhte (fuse hoke chhota
+    human jawab banta hai). Timeout/failure = graceful empty (reply phir bhi aata hai)."""
+    try:
+        pool = [a for a in (state.get('agents') or []) if a.get('name')]
+        if not pool:
+            return []
+        import random as _r
+        picks = _r.sample(pool, min(k, len(pool)))
+        _out = []
+        _lock = threading.Lock()
+
+        def _take(a):
+            try:
+                t = str(call_llm(
+                    "TUM '" + str(a.get('name')) + "' ho. GOD ke is message ka APNA "
+                    "1-line take de (Hinglish, max 12 words, sirf apna nazariya): '" + str(msg)[:160] + "'",
+                    60, tries=['kilo-lightning', 'ai-horde-llama'], lane='interactive') or '').strip()
+                _tl = t.lower()
+                if (t and len(t) < 160
+                        and not _tl.startswith(('tum ', 'god ke', 'message:', 'take:'))
+                        and "tum '" not in _tl and '1-line' not in _tl and 'hinglish' not in _tl):
+                    with _lock:
+                        _out.append(str(a.get('name')) + ': ' + t)
+            except Exception:
+                pass
+
+        ths = [threading.Thread(target=_take, args=(a,), daemon=True) for a in picks]
+        for t in ths:
+            t.start()
+        for t in ths:
+            t.join(wait)
+        return _out[:k]
+    except Exception:
+        return []
+
+
 def _god_casual_reply(msg):
     """talking-100 (u113): CASUAL = instant HUMAN conversation.
     STEP-1 templates = perfect by design (zero garbage). STEP-2 LLM = strict
@@ -4069,10 +4113,15 @@ def _god_casual_reply(msg):
             _mem = [str(m.get('text', ''))[:90] for m in state['chat']
                     if m.get('vibe') in ('reply', 'god')][-3:]
             _mem_s = (' | '.join(_mem)) if _mem else 'none'
+            _takes = _colony_brain(msg, k=4, wait=6.0)   # u114: apne andar se colony
+            _brain = ('COLONY BRAIN — 4 agents ke andar ke takes (YE SIRF ANDAR HAI, '
+                      'reply me inka zikr/naam/quote KABHI mat do, sirf MILAAKE richer '
+                      'jawab bana): [' + ' || '.join(_takes) + ']. ' if _takes else '')
             ans = str(call_llm(
                 "TUM ek colony agent ho jiska naam '" + nm + "' hai — GOD se casually baat ho rahi hai. "
                 "USER ka message: '" + str(msg)[:250] + "' (intent: " + _intent + "). "
                 "TUMHARI PEHLE KI BAAT (context, dohrao mat): [" + _mem_s + "]. "
+                + _brain +
                 "HARD RULES: (1) MAX 2 chhoti lines ~150 chars — usse zyada BANNED. "
                 "(2) SIRF us message ka jawab jo upar likha hai — koi report/summary/list/colony-update BANNED. "
                 "(3) Kisi member/agent ke naam, unke kaam ya unke ideas ka zikr = STRICTLY BANNED. "
@@ -4087,9 +4136,13 @@ def _god_casual_reply(msg):
         _a = str(ans).strip()
         _bad = (not _a or len(_a) < 15 or len(_a) > 600
                 or _a.lower().startswith(('warning:', 'error:', '__', 'the subtask', 'thinking process'))
+                or 'GOD: [' in _a or _a.lstrip().startswith(('GOD:', 'USER:'))
+                or re.search(r'\[(?:TUMHARI PEHLE|COLONY BRAIN|context|mem)', _a)
                 or not re.search(r'[aeiouAEIOU\u0900-\u097F]', _a)
                 or any((0x0590 <= ord(ch) <= 0x05FF) or (0x0370 <= ord(ch) <= 0x03FF)
                        or (0x0400 <= ord(ch) <= 0x04FF) or (0x0600 <= ord(ch) <= 0x06FF)
+                       or (0x4E00 <= ord(ch) <= 0x9FFF) or (0x3040 <= ord(ch) <= 0x30FF)
+                       or (0xAC00 <= ord(ch) <= 0xD7AF)   # u114b: CJK/kana/hangul = model glitch
                        for ch in _a))
         if not _bad:
             say(a, _cut_line(_a, 280), 'reply')   # HARD essay-cap (talking-100)
@@ -4273,11 +4326,11 @@ def god_control(msg):
         return 'Ping chala diya \U0001f4e1 — 30 second me batata hoon kitne live hain.'
     # ── STATUS ──
     if re.search(r'\b(status|system status|update de|eval status)\b', ml):
-        return ('Sab smooth: %d providers ready, swarm %s (3000 agents), eval %s, '
-                'colony %d agents. Bas bolo kya karna hai.'
+        return ('Sab smooth: %d providers ready, swarm %s (3000 agents), colony-brain ON — '
+                '%d agents mere andar connected, eval %s. Bas bolo kya karna hai.'
                 % (len(PROVIDERS), 'ON' if _SWARM_EVAL['on'] else 'OFF',
-                   'chalu hai' if _eval_busy() else 'free hai',
-                   len(state.get('agents') or [])))
+                   len(state.get('agents') or []),
+                   'chalu hai' if _eval_busy() else 'free hai'))
     # ── AGENTS COUNT ──
     if re.search(r'\b(kitne agents|agents kitne|colony kitne|total agents)\b', ml):
         return 'Abhi colony me %s agents hain — sab apni marzi se kaam pe lage hain.' % (
