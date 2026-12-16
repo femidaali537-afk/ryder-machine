@@ -32,6 +32,28 @@ Live: **https://x402-earnings-api-cx2o.onrender.com** — send any x402 client
   listing = consequence of first sale).
 - Try: `curl -X POST https://x402-earnings-api-cx2o.onrender.com/api/llm-chat -H 'Content-Type: application/json' -d '{"prompt":"hi"}'` → **402 + price**.
 
+## 🤖 MCP Server (remote — zero install)
+
+Official MCP Registry: `io.github.femidaali537-afk/x402-earnings-api` (status **active**).
+
+Endpoint (streamable-http): `https://x402-earnings-api-cx2o.onrender.com/mcp`
+
+Any MCP client (Cline, Claude Desktop, …) — just add the remote URL, no keys:
+
+```json
+{
+  "mcpServers": {
+    "x402-earnings-api": {
+      "url": "https://x402-earnings-api-cx2o.onrender.com/mcp"
+    }
+  }
+}
+```
+
+- `tools/list` → **free** discovery (13 AI tools with prices)
+- `tools/call` → honest HTTP-402 payment instructions (price, resource URL, facilitator)
+- `GET /mcp` → 405 (POST only), protocol: x402 Version 2, JSON-RPC 2.0
+
 ## 📡 Endpoints
 
 | Endpoint | What it does |
