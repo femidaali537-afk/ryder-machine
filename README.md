@@ -88,6 +88,11 @@ Any MCP client (Cline, Claude Desktop, …) — just add the remote URL, no keys
 - Source of truth: this GitHub repo → push se Render **auto re-deploys**
 - HF space = static launcher (iframe → Render)
 
+## 🔗 Related x402 tooling (partner ref)
+- [MoneyTools](https://api.moneytools.dev/?ref=0xdf84a9763146e6d6f61f5E34F53baDD8c9392537) —
+  x402 pay-precheck, OFAC screen, settlement verify, mint-safety (partner link:
+  we may earn20% of net revenue on referred paid calls — costs you nothing extra).
+
 ## 📜 License
 
 MIT
