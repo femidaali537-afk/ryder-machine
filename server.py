@@ -1817,6 +1817,49 @@ def api_mcp_unsupported():
     return ('', 405, {'Allow': 'POST'})
 
 
+@app.route('/openapi.json')
+def api_openapi():
+    """u125: OpenAPI 3 spec — FREE discovery (crawlers/apis.guru update-procedure
+    ise pull karte hain — dev.to traffic data: /openapi.json = top-3 probe)."""
+    live = os.environ.get('RENDER_EXTERNAL_URL') or 'https://x402-earnings-api-cx2o.onrender.com'
+    paths = {}
+    for p, pr, d, *_ in PAID_SERVICES:
+        paths[p] = {
+            'post': {
+                'operationId': p.rsplit('/', 1)[-1],
+                'summary': str(d)[:90],
+                'description': ('$%s USDC per call via x402 (HTTP 402). Send X-PAYMENT header '
+                                'after paying, or call without payment to receive 402 + terms.' % pr),
+                'tags': ['x402-paid', 'ai'],
+                'requestBody': {
+                    'required': True,
+                    'content': {'application/json': {'schema': {
+                        'type': 'object',
+                        'properties': {'prompt': {'type': 'string', 'description': 'main input'},
+                                       'topic': {'type': 'string'},
+                                       'tone': {'type': 'string'}},
+                        'required': ['prompt']}}}},
+                'responses': {
+                    '402': {'description': 'x402 payment required (price/payTo/facilitator in headers)'},
+                    '200': {'description': 'AI result (after valid payment)',
+                            'content': {'application/json': {'schema': {'type': 'object',
+                                        'properties': {'result': {'type': 'string'}}}}}}}}}
+    return jsonify({
+        'openapi': '3.0.3',
+        'info': {
+            'title': 'x402-earnings-api',
+            'version': '1.0.0',
+            'description': ('13 pay-per-call AI endpoints. No API keys — pay per call with x402 '
+                            '(HTTP 402, USDC on Base eip155:8453 + Solana) via PayAI facilitator. '
+                            'GET any path without payment = 402 with machine-readable terms.'),
+            'contact': {'name': 'x402-earnings-api', 'url': 'https://github.com/femidaali537-afk/x402-earnings-api'}},
+        'servers': [{'url': live}],
+        'schemes': ['https'],
+        'x-x402': {'facilitator': FACILITATOR,
+                   'payTo': {'base_usdc': SHOP_WALLETS['evm'], 'sol_usdc': SHOP_WALLETS['solana']}},
+        'paths': paths})
+
+
 @app.route('/llms.txt')
 def api_llms_txt():
     """u117: llms.txt — AI crawlers ko endpoint-index (markdown) — agent-discovery."""
