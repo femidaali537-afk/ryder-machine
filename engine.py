@@ -1740,7 +1740,7 @@ def earn_focus_cycle(agent):
     return out
 
 # ════════════════════════════════════════════════════════
-# 💼 u115 BULK-EARN-JOBS — 24/7 pipeline, 95% agents / 5% USER
+# 💼 u115 BULK-EARN-JOBS — 24/7 pipeline (u122: 99% agents / 1% USER, no-KYC, no-touch)
 # ════════════════════════════════════════════════════════
 # Har job = chhota free-tier kaam jiska OUTPUT real earn-pipelines me jaata
 # hai (promo/listing/strategy/content/asset). REAL paisa = sirf on-chain
@@ -1752,12 +1752,14 @@ BULK_STREAMS = {
     'deal-hunt':     'naya USDC-earning strategy',
     'community':     'forum/comment draft (backlink/visibility)',
     'asset-build':   'template/doc asset (repo/bazaar ke liye)',
+    'directory-push': 'API-directory listing update (no-KYC sources)',
+    'service-pack':  'naya paid-service spec (extra endpoint idea)',
 }
 
 
 def bulk_jobs_topup(target=30):
-    """Queue bulk banaye rakho — har 20me se 1 job = 'you' tier (5% USER),
-    baaki 95% = 'auto' (agents khud chalate hain, koi approval nahi)."""
+    """Queue bulk banaye rakho — har 100me se 1 job = 'you' tier (u122: 1% USER,
+    99% = 'auto' — user NO-TOUCH mandate; you-tier KABHI auto nahi)."""
     w = state['world']
     jobs = w.setdefault('bulkJobs', [])
     live = [j for j in jobs if j.get('status') in ('queued', 'running')]
@@ -1766,10 +1768,10 @@ def bulk_jobs_topup(target=30):
     made = 0
     for _ in range(need):
         n_total = len(jobs) + 1
-        tier = 'you' if (n_total % 20 == 0) else 'auto'
+        tier = 'you' if (n_total % 100 == 0) else 'auto'
         st = streams[(n_total * 7) % len(streams)]
         if tier == 'you':
-            title = 'USER 5%%: %s — tumhara chhota action (approve/post/verify)' % st
+            title = 'USER 1%%: %s — tumhara chhota action (approve/post/verify)' % st
         else:
             title = '%s: %s' % (st, BULK_STREAMS[st])
         jobs.append({'id': 'BJ%04d' % n_total, 'stream': st, 'tier': tier,
@@ -1880,7 +1882,7 @@ def bulk_jobs_loop():
     state['_bulkLoop'] = True
     while True:
         try:
-            bulk_jobs_topup(180)    # u118: bulk volume 90→180
+            bulk_jobs_topup(240)    # u122: bulk volume 180→240 (99/1 auto)
             bulk_jobs_step(16)      # ≈16 calls/2.5min ≈384/h ≪ BG_HOUR_CAP 1500/h
         except Exception as e:
             log_error('bulk_loop', e)
@@ -1896,11 +1898,11 @@ def bulk_earn_status():
     n_fail = int(state['world'].get('bulkFailed', 0))
     you = [j for j in jobs if j.get('tier') == 'you' and j.get('status') == 'queued'][-5:]
     return {'queued': n_q, 'running': n_run, 'done': n_done, 'failed': n_fail,
-            'autoPct': 95, 'youPct': 5, 'streams': len(BULK_STREAMS),
+            'autoPct': 99, 'youPct': 1, 'streams': len(BULK_STREAMS),
             'yourJobs': [j.get('title') for j in you],
             'note': 'Kaam = output/assets (honesty: jab tak wallet me settle na ho, '
-                    'rupees NAHI. REAL = /api/earn/real). 24/7 chalta hai — 95% agents, '
-                    '5% tumhare chhote action.'}
+                    'rupees NAHI. REAL = /api/earn/real). 24/7 chalta hai — 99% agents, '
+                    '1% tumhare chhote action.'}
 
 
 def _earn_clean(lst, key):
@@ -4498,26 +4500,26 @@ def god_control(msg):
                    'chalu hai' if _eval_busy() else 'free hai'))
     # u115b: BULK START — turant bada batch (loop ka intezar mat karo)
     if re.search(r'\b(bulk (?:start|badhao|chalao|shuru|bada)|jaldi shuru|bulk badhao do)\b', ml):
-        m = bulk_jobs_topup(180)
+        m = bulk_jobs_topup(240)
         # u118b: step = THREAD me (stagger 16x2s = 32s — inline HTTP timeout kar raha tha!)
         threading.Thread(target=bulk_jobs_step, args=(16,), daemon=True).start()
-        return ('Shuru! %d nayi jobs queue me + abhi16 chal di (95%% agents, background me). '
-                'Har 2.5 min aur 16 — 24/7 chalta rahega. Apna 5%% queue dekhne ke liye '
+        return ('Shuru! %d nayi jobs queue me + abhi16 chal di (99%% agents, background me). '
+                'Har 2.5 min aur 16 — 24/7 chalta rahega. Apna 1%% queue dekhne ke liye '
                 'bolo: mere liye kya.' % m)
     # u115: BULK JOBS status
     if re.search(r'\b(bulk jobs?|jobs? status|kaam kya chal|earning jobs|job pipeline)\b', ml):
         b = bulk_earn_status()
         _y = (' | tumhare %d%%: %s' % (b['youPct'], '; '.join(b['yourJobs'][:2]))) if b['yourJobs'] else ''
-        return ('Bulk jobs 24/7: %d done, %d chal rahi, %d queued (95%% agents / 5%% tum) — '
-                '6 streams, har ~3 min nayi topup%s. Paisa honest: wallet me settle hua = REAL.'
-                % (b['done'], b['running'], b['queued'], _y))
-    # u115: 5% USER queue
-    if re.search(r'\b(5 percent|paanch percent|tumhare liye|mere liye kya|user ka kaam|mera kaam kya)\b', ml):
+        return ('Bulk jobs 24/7: %d done, %d chal rahi, %d queued (99%% agents / 1%% tum) — '
+                '%d streams, har ~3 min nayi topup%s. Paisa honest: wallet me settle hua = REAL.'
+                % (b['done'], b['running'], b['queued'], len(BULK_STREAMS), _y))
+    # u115: 1% USER queue (u122)
+    if re.search(r'\b(1 percent|ek percent|5 percent|paanch percent|tumhare liye|mere liye kya|user ka kaam|mera kaam kya)\b', ml):
         b = bulk_earn_status()
         if b['yourJobs']:
-            return ('Tumhara 5% (bas itna hi): ' + ' · '.join(b['yourJobs']) +
-                    ' — baki 95% agents khud kar rahe hain. Bolo kaun sa karoon.')
-        return ('Tumhara 5% abhi khali hai — koi approval/action pending nahi. 95% agents chal rahe hain.')
+            return ('Tumhara 1% (bas itna hi): ' + ' · '.join(b['yourJobs']) +
+                    ' — baki 99% agents khud kar rahe hain. Bolo kaun sa karoon.')
+        return ('Tumhara 1% abhi khali hai — koi approval/action pending nahi. 99% agents chal rahe hain.')
     # ── AGENTS COUNT ──
     if re.search(r'\b(kitne agents|agents kitne|colony kitne|total agents)\b', ml):
         return 'Abhi colony me %s agents hain — sab apni marzi se kaam pe lage hain.' % (
