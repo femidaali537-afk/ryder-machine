@@ -147,6 +147,19 @@ USDC_SOL = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'      # USDC (Solana ma
 SOL_MAINNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1'
 FACILITATOR = 'https://facilitator.payai.network'               # keyless! (backup: ultravioletadao, dexter)
 
+def _route_desc(path, price_usd):
+    """u124: per-route description = bazaar catalog entry ka face (V2 me
+    paymentPayload.resource.description hi catalog me jata hai)."""
+    try:
+        row = next((r for r in PAID_SERVICES if r[0] == path), None)
+        if row and row[2]:
+            return ('%s. $%s USDC per call (x402, Base+Solana). No API keys.' %
+                    (str(row[2]).rstrip('.'), price_usd))
+    except Exception:
+        pass
+    return 'x402 paid service — $%s USDC per call, no API keys.' % price_usd
+
+
 def x402_challenge(path, price_usd):
     amount = str(int(round(float(price_usd) * 1e6)))  # USDC 6 decimals!
     chal = {
@@ -154,19 +167,25 @@ def x402_challenge(path, price_usd):
         # u116: resource.url = CATALOG KEY (bazaar) — LIVE host zaruri (old =503 dead!)
         'resource': {'url': (os.environ.get('RENDER_EXTERNAL_URL') or
                              'https://x402-earnings-api-cx2o.onrender.com') + path,
-                     'description': 'x402 paid service', 'mimeType': ''},
+                     'description': _route_desc(path, price_usd), 'mimeType': ''},
         'accepts': [
             {'scheme': 'exact', 'network': 'eip155:8453', 'amount': amount, 'asset': USDC_BASE,
              'payTo': SHOP_WALLETS['evm'], 'maxTimeoutSeconds': 300, 'extra': {'name': 'USD Coin', 'version': '2'}},
             {'scheme': 'exact', 'network': SOL_MAINNET, 'amount': amount, 'asset': USDC_SOL,
              'payTo': SHOP_WALLETS['solana'], 'maxTimeoutSeconds': 300, 'extra': {'feePayer': 'auto'}},
         ],
+        # u124: bazaar info.input NESTED = @x402/extensions validateDiscoveryExtensionSpec
+        # (pehle info.type/method seedha the → "Invalid input at info.input" → rejected)
         'extensions': {
             'bazaar': {
                 'info': {
-                    'type': 'http', 'method': 'POST',
-                    'inputSchema': {'type': 'object', 'properties': {'prompt': {'type': 'string', 'description': 'task/prompt'}, 'topic': {'type': 'string'}, 'tone': {'type': 'string'}}, 'required': ['prompt']},
-                    'outputSchema': {'type': 'object', 'properties': {'result': {'type': 'string'}, 'by': {'type': 'string'}}},
+                    'input': {
+                        'type': 'http', 'method': 'POST', 'bodyType': 'json',
+                        'body': {'prompt': {'type': 'string', 'description': 'task/prompt'},
+                                 'topic': {'type': 'string'},
+                                 'tone': {'type': 'string'}},
+                    },
+                    'output': {'type': 'json'},
                 },
                 'description': '🐍 x402-earnings-api AI colony — 13 AI services, real USDC on-chain!',
                 'tags': ['ai', 'llm', 'colony', 'python'],
