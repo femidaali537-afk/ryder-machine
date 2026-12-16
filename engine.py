@@ -5091,6 +5091,31 @@ def rollcall_loop():
         time.sleep(4)
 
 
+def god_task_worker():
+    """u132: DEDICATED GOD-task contributor — action_loop ke roll se independent.
+    har ~20s: ek NAYA (contributor-less) agent active task pe contribute kare."""
+    time.sleep(30)   # boot settle (deploy ke turant baad spam nahi)
+    while True:
+        try:
+            tasks = [t for t in god_tasks_list() if t.get('status') == 'active']
+            if tasks:
+                t = tasks[-1]
+                done = {str(c.get('agent')) for c in (t.get('contributions') or [])}
+                pool = [a for a in (state.get('agents') or [])
+                        if a.get('name') and str(a['name']) not in done]
+                if pool and len(t.get('contributions') or []) < 250:
+                    ag = random.choice(pool)
+                    c = god_task_contribute(ag)
+                    if c:
+                        say(ag, '📋 GOD-TASK: ' + str(c.get('contribution', ''))[:90], 'action')
+        except Exception as e:
+            try:
+                log_error('god_task_worker', e)
+            except Exception:
+                pass
+        time.sleep(20)
+
+
 def action_loop():
     while True:
         try:
@@ -5245,6 +5270,7 @@ def start():
     threading.Thread(target=bulk_jobs_loop, daemon=True).start()   # 💼 u115: 24/7 bulk earn jobs
     threading.Thread(target=training_campaign, daemon=True).start()   # 🎖️ auto training!
     threading.Thread(target=rollcall_loop, daemon=True).start()   # u82: full-activation roll-call
+    threading.Thread(target=god_task_worker, daemon=True).start()  # u132: GOD-task contributor (20s cadence)
     # ⚡ MEMORY FIX: buffer sirf last 5000 (archives me POORI history safe!)
     if len(state['chat']) > 5000:
         state['chat'] = state['chat'][-5000:]
