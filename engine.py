@@ -1754,6 +1754,7 @@ BULK_STREAMS = {
     'asset-build':   'template/doc asset (repo/bazaar ke liye)',
     'directory-push': 'API-directory listing update (no-KYC sources)',
     'service-pack':  'naya paid-service spec (extra endpoint idea)',
+    'bounty-hunt':   'zero-invest crypto bounty hunt (wallet-payout draft)',
 }
 
 
@@ -1778,7 +1779,7 @@ def bulk_jobs_topup(target=30):
                      'title': title, 'status': 'queued', 't': now(),
                      'agent': None, 'done': None})
         made += 1
-    w['bulkJobs'] = jobs[-400:]
+    w['bulkJobs'] = jobs[-2400:]   # u123: queue1000 ka hisaab se retention↑
     return made
 
 
@@ -1876,17 +1877,19 @@ def bulk_jobs_step(k=3):
 
 
 def bulk_jobs_loop():
-    """24/7 runner — topup(30) + step(3) har ~3 min. Idempotent (double-boot safe)."""
+    """24/7 runner (u123 MEGA): topup(1000) + step(16) — sleep150→15 = idle-gap
+    kill (step sync chalta hai, overlap NAHI = u118-burst safety intact).
+    ≈16 per ~100s ≈900/h « BG_HOUR_CAP 1500/h. Idempotent (double-boot safe)."""
     if state.get('_bulkLoop'):
         return
     state['_bulkLoop'] = True
     while True:
         try:
-            bulk_jobs_topup(240)    # u122: bulk volume 180→240 (99/1 auto)
-            bulk_jobs_step(16)      # ≈16 calls/2.5min ≈384/h ≪ BG_HOUR_CAP 1500/h
+            bulk_jobs_topup(1000)   # u123: bulk volume240→1000 (bhot bhot bulks)
+            bulk_jobs_step(16)      # stagger2s intact; ≈900/h « cap1500/h
         except Exception as e:
             log_error('bulk_loop', e)
-        time.sleep(150)
+        time.sleep(15)
 
 
 def bulk_earn_status():
@@ -4500,7 +4503,7 @@ def god_control(msg):
                    'chalu hai' if _eval_busy() else 'free hai'))
     # u115b: BULK START — turant bada batch (loop ka intezar mat karo)
     if re.search(r'\b(bulk (?:start|badhao|chalao|shuru|bada)|jaldi shuru|bulk badhao do)\b', ml):
-        m = bulk_jobs_topup(240)
+        m = bulk_jobs_topup(1000)   # u123: mega bulk
         # u118b: step = THREAD me (stagger 16x2s = 32s — inline HTTP timeout kar raha tha!)
         threading.Thread(target=bulk_jobs_step, args=(16,), daemon=True).start()
         return ('Shuru! %d nayi jobs queue me + abhi16 chal di (99%% agents, background me). '
