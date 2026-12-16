@@ -1873,6 +1873,7 @@ def api_llms_txt():
         'Base URL: ' + live,
         'Pricing: $0.01-$0.50 per call.',
         'How to pay: send any x402 client (@x402/fetch) - it auto-pays on 402.',
+        'Keyless: settlement without a PayAI API key is enabled on this payTo (PayAI free-credits: available).',
         'Manifest: ' + live + '/.well-known/x402.json',
         'Info: ' + live + '/api/x402-info', '',
         '## Endpoints (POST, JSON body with prompt/topic)', '',

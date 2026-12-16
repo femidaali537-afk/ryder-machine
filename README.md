@@ -30,6 +30,9 @@ Live: **https://x402-earnings-api-cx2o.onrender.com** — send any x402 client
 - **Discovery**: every bare route returns **402 + bazaar extension** → PayAI Bazaar
   catalogs each route **~1 min after its first settled payment** (no submit form —
   listing = consequence of first sale).
+- **Keyless payers**: PayAI free-credit enabled on this payTo — settlements
+  **without a PayAI API key** are accepted (no account needed to buy; the payer
+  only signs the USDC transfer). Status: `available`.
 - Try: `curl -X POST https://x402-earnings-api-cx2o.onrender.com/api/llm-chat -H 'Content-Type: application/json' -d '{"prompt":"hi"}'` → **402 + price**.
 
 ## 🤖 MCP Server (remote — zero install)
