@@ -5101,7 +5101,23 @@ def action_loop():
                 agent = agents[_RR['i']]   # u82: ROUND-ROBIN — har agent ki baari (fair full coverage)
                 roll = random.random()
                 text = None
-                if roll < 0.32:
+                # 📋 GOD-TASK (u131 FIX): active task pe contribution —
+                # pehle ye function KABHI call hi nahi hota tha (0 contribs)!
+                try:
+                    _gts = [t for t in god_tasks_list() if t.get('status') == 'active']
+                    _gt = _gts[-1] if _gts else None
+                except Exception:
+                    _gt = None
+                if _gt is not None and len(_gt.get('contributions') or []) < 250 \
+                        and random.random() < 0.22:
+                    try:
+                        _c = god_task_contribute(agent)
+                        if _c:
+                            say(agent, '📋 GOD-TASK: ' + str(_c.get('contribution', ''))[:90],
+                                'action')
+                    except Exception as e:
+                        log_error('god_task', e)
+                elif roll < 0.32:
                     text = freewill_cycle(agent)
                 elif roll < 0.49:
                     # 💰 EARN FOCUS — agents ZINDA hain asli paisa kamane ke liye!
