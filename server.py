@@ -1701,11 +1701,18 @@ def api_bulk_jobs():
     you = [row(j) for j in jobs if j.get('tier') == 'you'][-10:]
     w = engine.state.get('world') or {}
     n_q = sum(1 for j in jobs if j.get('status') == 'queued')
+    # u122: pcts/streams ENGINE se (hardcoded copy = drift bug — yahi hua tha95/5 ke saath)
+    try:
+        _st = engine.bulk_earn_status()
+        _pcts = {'streams': _st.get('streams'), 'autoPct': _st.get('autoPct'),
+                 'youPct': _st.get('youPct')}
+    except Exception:
+        _pcts = {'streams': len(engine.BULK_STREAMS), 'autoPct': 99, 'youPct': 1}
     return jsonify({'ok': True,
                     'summary': {'done': int(w.get('bulkDone', 0)),
                                 'failed': int(w.get('bulkFailed', 0)),
                                 'running': len(running), 'queued': n_q,
-                                'streams': 6, 'autoPct': 95, 'youPct': 5},
+                                **_pcts},
                     'done': list(reversed(done)), 'running': running,
                     'queuedTail': list(reversed(queued)), 'yourJobs': you})
 
