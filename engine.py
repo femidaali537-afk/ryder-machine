@@ -1,5 +1,5 @@
 """
-x402-earnings-api — COLONY ENGINE (PYTHON! 🐍)
+ryder-machine — COLONY ENGINE (PYTHON! 🐍)
 Full freewill swarm: courses, dreams, own work, swarm ops, self-improvement,
 immutable control plane, 5-wallet bank, chat history NEVER lost!
 """
@@ -81,7 +81,7 @@ def snapshot_status():
     w = state['world']
     return {'ok': True, 'msgId': state['msgId'], 'liveBuffer': len(state['chat']),
             'archiveN': state.get('archiveN', 0), 'lastSave': w.get('lastSnapshotAt', 'pending!'),
-            'snapRepo': 'femidaali537-afk/x402-earnings-api (chat-history branch!)',
+            'snapRepo': 'femidaali537-afk/ryder-machine (chat-history branch!)',
             'historySafe': True, 'agents': len(state['agents']),
             'saveDebug': (w.get('saveDebug') or {}),
             'saveErrs': [e for e in (w.get('errLog') or []) if isinstance(e, dict) and e.get('where') == 'save_history'][-3:],
@@ -1308,7 +1308,7 @@ def god_decree(text):
     return True
 
 # ══════════════ CHAT ARCHIVES — history NEVER lost! (gzip → GitHub!) ══════════════
-SNAP_REPO = 'femidaali537-afk/x402-earnings-api'
+SNAP_REPO = 'femidaali537-afk/ryder-machine'
 HISTORY_RAW = 'https://raw.githubusercontent.com/' + SNAP_REPO + '/chat-history/chat-history.json'
 
 def gh_token():
@@ -1387,7 +1387,7 @@ def load_history():
     try:
         # sirf archive COUNT jaanna (files GitHub pe SAFE hain — RAM me load NAHI!)
         r = requests.get('https://api.github.com/repos/' + SNAP_REPO + '/contents/?ref=chat-history',
-                         headers={'User-Agent': 'x402-earnings-api', 'Accept': 'application/vnd.github+json'}, timeout=20)
+                         headers={'User-Agent': 'ryder-machine', 'Accept': 'application/vnd.github+json'}, timeout=20)
         if r.status_code == 200:
             ars = [f for f in r.json() if isinstance(f, dict) and str(f.get('name', '')).startswith('chat-archive-')]
             if ars:

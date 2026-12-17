@@ -1,4 +1,4 @@
-# 👑 x402-earnings-api
+# 👑 Ryder Machine
 
 > **Payment-ready API service** — health, live dashboard, optional MongoDB.
 > Trading engine **REMOVED** (2026-12-10) — this service no longer trades.
@@ -37,7 +37,7 @@ Live: **https://x402-earnings-api-cx2o.onrender.com** — send any x402 client
 
 ## 🤖 MCP Server (remote — zero install)
 
-Official MCP Registry: `io.github.femidaali537-afk/x402-earnings-api` (status **active**).
+Official MCP Registry: `io.github.femidaali537-afk/ryder-machine` (status **active**).
 
 Endpoint (streamable-http): `https://x402-earnings-api-cx2o.onrender.com/mcp`
 
@@ -46,7 +46,7 @@ Any MCP client (Cline, Claude Desktop, …) — just add the remote URL, no keys
 ```json
 {
   "mcpServers": {
-    "x402-earnings-api": {
+    "ryder-machine": {
       "url": "https://x402-earnings-api-cx2o.onrender.com/mcp"
     }
   }
@@ -82,7 +82,7 @@ Any MCP client (Cline, Claude Desktop, …) — just add the remote URL, no keys
 
 | Platform | URL |
 |---|---|
-| **Render (engine)** | https://x402-earnings-api.onrender.com/dashboard |
+| **Render (engine)** | https://ryder-machine.onrender.com/dashboard |
 | **Hugging Face (app window)** | https://huggingface.co/spaces/Sahil87777/x402-earnings-api |
 
 - Source of truth: this GitHub repo → push se Render **auto re-deploys**

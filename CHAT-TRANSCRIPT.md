@@ -1,4 +1,4 @@
-# 👑 x402-earnings-api — Complete Agent Chat Transcript
+# 👑 Ryder Machine — Complete Agent Chat Transcript
 
 - Generated: 2026-12-10 14:02:09 UTC
 - Messages sent (lifetime total): **23** | In buffer: **23**

@@ -1,5 +1,5 @@
 """
-x402-earnings-api — SERVER (PYTHON! 🐍)
+ryder-machine — SERVER (PYTHON! 🐍)
 13 x402 PAID pipelines (REAL USDC → GOD's wallets!) + full colony APIs!
 """
 import json, os, time, base64, re
@@ -187,7 +187,7 @@ def x402_challenge(path, price_usd):
                     },
                     'output': {'type': 'json'},
                 },
-                'description': '🐍 x402-earnings-api AI colony — 13 AI services, real USDC on-chain!',
+                'description': '🐍 Ryder Machine AI colony — 13 AI services, real USDC on-chain!',
                 'tags': ['ai', 'llm', 'colony', 'python'],
             }
         },
@@ -1743,14 +1743,14 @@ def api_wellknown_x402():
     Competitor listings sab yahi link karte hain — hamara bhi live."""
     live = os.environ.get('RENDER_EXTERNAL_URL') or 'https://x402-earnings-api-cx2o.onrender.com'
     return jsonify({
-        'vendor': 'x402-earnings-api',
+        'vendor': 'ryder-machine',
         'description': '13 pay-per-call AI endpoints (LLM, articles, SEO, resumes, code) — '
                        'USDC on Base + Solana via PayAI, no keys/accounts.',
         'x402Version': 2,
         'facilitator': FACILITATOR,
         'networks': ['eip155:8453', 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1'],
         'payTo': {'base_usdc': SHOP_WALLETS['evm'], 'sol_usdc': SHOP_WALLETS['solana']},
-        'docs': 'https://github.com/femidaali537-afk/x402-earnings-api',
+        'docs': 'https://github.com/femidaali537-afk/ryder-machine',
         'resources': [
             {'url': live + p, 'method': 'POST', 'price': '$' + str(pr),
              'amount': str(int(round(pr * 1e6))), 'asset': 'USDC', 'description': d}
@@ -1775,7 +1775,7 @@ def api_mcp():
         return ok({
             'protocolVersion': str(params.get('protocolVersion') or '2025-06-18'),
             'capabilities': {'tools': {}},
-            'serverInfo': {'name': 'x402-earnings-api', 'version': '1.0.0'},
+            'serverInfo': {'name': 'ryder-machine', 'version': '1.0.0'},
             'instructions': 'Pay-per-call AI API over x402 (HTTP 402, USDC Base+Solana, PayAI). '
                             'tools/list is free discovery. tools/call returns the exact402 '
                             'payment instructions (price + URL); after paying via any x402 '
@@ -1847,12 +1847,12 @@ def api_openapi():
     return jsonify({
         'openapi': '3.0.3',
         'info': {
-            'title': 'x402-earnings-api',
+            'title': 'Ryder Machine',
             'version': '1.0.0',
             'description': ('13 pay-per-call AI endpoints. No API keys — pay per call with x402 '
                             '(HTTP 402, USDC on Base eip155:8453 + Solana) via PayAI facilitator. '
                             'GET any path without payment = 402 with machine-readable terms.'),
-            'contact': {'name': 'x402-earnings-api', 'url': 'https://github.com/femidaali537-afk/x402-earnings-api'}},
+            'contact': {'name': 'Ryder Machine', 'url': 'https://github.com/femidaali537-afk/ryder-machine'}},
         'servers': [{'url': live}],
         'schemes': ['https'],
         'x-x402': {'facilitator': FACILITATOR,
@@ -1868,7 +1868,7 @@ def api_llms_txt():
     rows = NL.join('| `' + p + '` | $' + str(pr) + ' | ' + d + ' |'
                    for p, pr, d, *_ in PAID_SERVICES)
     txt = NL.join([
-        '# x402-earnings-api', '',
+        '# Ryder Machine', '',
         '> Pay-per-call AI API: HTTP 402 + USDC (Base & Solana) via PayAI. No API keys, no accounts.', '',
         'Base URL: ' + live,
         'Pricing: $0.01-$0.50 per call.',
@@ -2467,7 +2467,7 @@ def rollback():
 @app.route('/api/x402-info')
 def x402_info():
     return jsonify({
-        'shop': 'x402-earnings-api — PAID AI SERVICES (REAL money!) — PYTHON! 🐍',
+        'shop': 'Ryder Machine — PAID AI SERVICES (REAL money!) — PYTHON! 🐍',
         'protocol': 'x402 (HTTP 402) — pay USDC per request, no accounts, no API keys!',
         'accept': {'base_usdc': SHOP_WALLETS['evm'], 'sol_usdc': SHOP_WALLETS['solana'], 'facilitator': FACILITATOR + ' (keyless, gas-sponsored!)'},
         'prices': {p: '$' + str(pr) for p, pr, *_ in PAID_SERVICES},

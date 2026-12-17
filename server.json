@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.femidaali537-afk/x402-earnings-api",
+  "name": "io.github.femidaali537-afk/ryder-machine",
   "description": "13 pay-per-call AI endpoints via x402 HTTP402, USDC on Base and Solana",
   "repository": {
-    "url": "https://github.com/femidaali537-afk/x402-earnings-api",
+    "url": "https://github.com/femidaali537-afk/ryder-machine",
     "source": "github",
     "id": "1268964974"
   },
