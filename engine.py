@@ -1360,7 +1360,12 @@ def state_summary():
 def load_history():
     """GitHub snapshots se restore — FAST boot (archives me POORI history safe!)."""
     try:
-        r = requests.get(HISTORY_RAW, timeout=25)
+        # 🔒 PRIVATE repo: raw fetch pe token chahiye (gh_token = env > .git/config PAT)
+        _lhdrs = {'User-Agent': 'ryder-machine'}
+        _ltok = gh_token()
+        if _ltok:
+            _lhdrs['Authorization'] = 'Bearer ' + _ltok
+        r = requests.get(HISTORY_RAW, headers=_lhdrs, timeout=25)
         if r.status_code == 200:
             try:
                 d = r.json()                       # purana plain-JSON format
@@ -1386,8 +1391,12 @@ def load_history():
         log_error('load_history', e)
     try:
         # sirf archive COUNT jaanna (files GitHub pe SAFE hain — RAM me load NAHI!)
+        _ahdrs = {'User-Agent': 'ryder-machine', 'Accept': 'application/vnd.github+json'}
+        _atok = gh_token()
+        if _atok:
+            _ahdrs['Authorization'] = 'Bearer ' + _atok
         r = requests.get('https://api.github.com/repos/' + SNAP_REPO + '/contents/?ref=chat-history',
-                         headers={'User-Agent': 'ryder-machine', 'Accept': 'application/vnd.github+json'}, timeout=20)
+                         headers=_ahdrs, timeout=20)
         if r.status_code == 200:
             ars = [f for f in r.json() if isinstance(f, dict) and str(f.get('name', '')).startswith('chat-archive-')]
             if ars:
