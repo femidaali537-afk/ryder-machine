@@ -474,6 +474,11 @@ def _run_act(agent, act, words, vibe):
 # ══════════════ LLM — solo (dedicated) + router (39 providers!) ══════════════
 PROVIDERS = [
     ('pollinations-fast', 'https://text.pollinations.ai/openai', 'openai-fast', 46, None, None),  # u107: FREE_LIMIT=1 reply/45s (aaj verified HTTP402)
+    # u108: BlockRun — keyless free tier, verified LIVE 2026-12-17 (200 in 0.2-0.9s, x402 ecosystem)
+    ('blockrun-super120', 'https://blockrun.ai/v1/chat/completions', 'nvidia/nemotron-3-super-120b', 6, 'unused', None),
+    ('blockrun-lightning', 'https://blockrun.ai/v1/chat/completions', 'nvidia/nemotron-3.5-lightning', 6, 'unused', None),
+    ('blockrun-bolt', 'https://blockrun.ai/v1/chat/completions', 'nvidia/nemotron-3.5-bolt', 6, 'unused', None),
+    ('blockrun-laguna', 'https://blockrun.ai/v1/chat/completions', 'poolside/laguna-xs-2.1', 6, 'unused', None),
     ('ai-horde-qwen4', 'https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen4-35B-A3B', 24, '0000000000', None),
     ('ai-horde-qwen38', 'https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen3.8-Flash-Next', 22, '0000000000', None),
     ('ai-horde-gemma4', 'https://oai.aihorde.net/v1/chat/completions', 'koboldcpp/gemma-4-E4B-it', 24, '0000000000', None),

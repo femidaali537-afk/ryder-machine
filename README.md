@@ -6,9 +6,19 @@
 ## 🚀 Quick Start
 
 ```bash
-npm install
-npm start          # → http://localhost:3000
+# Python (production — gunicorn, single worker = colony state ek jagah)
+pip install gunicorn flask requests
+GH_MODELS_TOKEN=<pat> gunicorn -w 1 --threads 8 --timeout 180 \
+  --bind 0.0.0.0:7860 server:app      # → http://localhost:7860
+
+# Tests (unit + live-server integration)
+PYTHONPATH=. python3 -m pytest tests/test_ryder.py -q
+
+# x402 challenge discovery (zero-dep)
+python3 examples/x402_quickstart.py http://127.0.0.1:7860
 ```
+
+> Node launcher (`npm install && npm start` → :3000) also works for the legacy UI.
 
 ## 💰 PAY PER CALL (x402 — USDC, no keys/accounts)
 
@@ -73,16 +83,26 @@ Any MCP client (Cline, Claude Desktop, …) — just add the remote URL, no keys
 
 ## 🛡️ Hardened (lifetime-free build)
 
+- **gunicorn** (gthread, w1/8 threads) — dev-server mode gone; `Server: gunicorn` ✓
+- **Session auth**: mutations (POST/PUT/DELETE/PATCH) need dashboard cookie
+  `ryder_sess` (auto-mint on GET /) ya `X-Admin-Token` — raw API bots get **401**;
+  `/mcp` + paid x402 routes stay open (the 402 paywall guards them)
+- **Rate limit**: 15/min per IP+path on all guarded mutations (admin token bypasses)
+- **Test suite**: `tests/test_ryder.py` — 19 tests (hash-idempotency, LLM lane gaps,
+  token priority, health, MCP name, 402 dual-chain, cookie flow, 401/429 paths)
+- **Snapshot persistence**: 5-min gzip snapshots → `chat-history` branch
+  (env-token writer + KEYS.md fallback), restore-on-boot verified
+- **Health watchdog**: 2-min cadence, 3× fail → auto-restart gunicorn
 - Exact dependency pins + `package-lock.json` → reproducible builds forever
 - Crash-proof: optional Mongo, no local-file dependencies
 - CSP `frame-ancestors` allows HF framing; CORS `*` for cross-origin fetches
-- Docker image: `python:3.11-slim` base + Node20 (single runtime: Node)
 
 ## ☁️ Live Deployments (synced)
 
 | Platform | URL |
 |---|---|
-| **Render (engine)** | https://ryder-machine.onrender.com/dashboard |
+| **Render (engine)** | https://x402-earnings-api-cx2o.onrender.com/ (dashboard = root; verified 200) |
+| **GitHub** | https://github.com/femidaali537-afk/ryder-machine (public) |
 | **Hugging Face (app window)** | https://huggingface.co/spaces/Sahil87777/x402-earnings-api |
 
 - Source of truth: this GitHub repo → push se Render **auto re-deploys**

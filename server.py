@@ -2,7 +2,7 @@
 ryder-machine — SERVER (PYTHON! 🐍)
 13 x402 PAID pipelines (REAL USDC → GOD's wallets!) + full colony APIs!
 """
-import json, os, time, base64, re
+import json, os, time, base64, re, secrets
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify, send_from_directory
 import requests as http
@@ -1680,9 +1680,19 @@ def index():
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dashboard.html'),
                   encoding='utf-8') as _df:
-            return _df.read()
+            html = _df.read()
     except Exception:
-        return DASHBOARD_HTML
+        html = DASHBOARD_HTML
+    # u109: session cookie mint — dashboard khulte hi ryder_sess (mutation auth ke liye)
+    resp = app.make_response(html)
+    if (request.cookies.get('ryder_sess') or '') not in _SESS:
+        _tok = secrets.token_urlsafe(18)
+        _SESS.add(_tok)
+        if len(_SESS) > 2000:
+            for _x in list(_SESS)[:500]:
+                _SESS.discard(_x)
+        resp.set_cookie('ryder_sess', _tok, httponly=True, samesite='Lax', max_age=604800)
+    return resp
 
 
 @app.route('/healthz')
@@ -2544,23 +2554,30 @@ _th.Thread(target=_self_ping, daemon=True).start()
 
 # 🛡️ RATE LIMIT — mutations (tasks/chat/upload/god/swarm): 15/min per IP+route.
 # RYDER_ADMIN_TOKEN header (X-Admin-Token ya Bearer) = bypass. Dashboard UI = open, spam = 429.
+_SESS = set()
 _MUT_RATE = {}
-_MUT_PREFIXES = ('/api/tasks', '/api/chat', '/api/upload', '/api/god', '/api/swarm')
+_PAID_PATHS = ({r[0] for r in PAID_SERVICES} | {'/mcp'})
 
 
 @app.before_request
-def _rate_limit_mut():
+def _auth_and_rate():
+    # u109: mutation = session cookie (GET / se mint) ya RYDER_ADMIN_TOKEN.
+    # OPEN: /mcp + PAID_SERVICES (402 khud guard). Rate 15/min per IP+path; admin = bypass.
     if request.method not in ('POST', 'PUT', 'DELETE', 'PATCH'):
         return None
     path = request.path
-    if not any(path == p or path.startswith(p + '/') for p in _MUT_PREFIXES):
-        return None
+    if path in _PAID_PATHS or path.startswith('/mcp/'):
+        return None                      # product surface = 402 khud guard karta hai
     adm = os.environ.get('RYDER_ADMIN_TOKEN') or ''
     if adm:
         hdr = request.headers.get('X-Admin-Token') or ''
         auth = (request.headers.get('Authorization') or '').replace('Bearer ', '', 1)
         if hdr == adm or auth == adm:
-            return None
+            return None                  # admin bypass = auth + rate dono
+    sess = request.cookies.get('ryder_sess') or ''
+    if sess not in _SESS:
+        return jsonify({'ok': False,
+                        'err': 'session chahiye — pehle dashboard kholo (GET /) ya X-Admin-Token bhejo'}), 401
     nowt = time.time()
     k = (request.remote_addr or '?') + '|' + path
     w, c = _MUT_RATE.get(k, (nowt, 0))

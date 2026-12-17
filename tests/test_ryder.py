@@ -139,33 +139,70 @@ def test_tasks_list_and_rename():
     assert isinstance(d["tasks"], list)
 
 
+def _session_with_cookie():
+    """Dashboard flow: GET / → ryder_sess cookie mint → mutations allowed."""
+    s = requests.Session()
+    try:
+        r = s.get(BASE + "/", timeout=10)
+    except Exception as e:
+        pytest.skip(f"live server unavailable: {type(e).__name__}")
+    assert "ryder_sess" in r.cookies, "GET / must mint ryder_sess cookie"
+    return s
+
+
+def test_dashboard_mints_session_cookie():
+    r = requests.get(BASE + "/", timeout=10)
+    assert r.status_code == 200
+    assert "ryder_sess" in r.cookies, "dashboard GET / must set ryder_sess"
+
+
+def test_mutations_require_session_or_token():
+    # raw API bot = no cookie, no token → 401 (not 200!)
+    r = requests.post(BASE + "/api/tasks",
+                      json={"task": "auth probe — must be rejected"}, timeout=10)
+    assert r.status_code == 401, f"expected 401 for tokenless mutation, got {r.status_code}"
+
+
+def test_paid_and_mcp_routes_stay_open():
+    # MCP = product (paywall ke peeche) → no cookie ke saath bhi route chalu (402/paywall nahi 401)
+    r = requests.post(BASE + "/mcp", json={
+        "jsonrpc": "2.0", "id": 9, "method": "initialize",
+        "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                   "clientInfo": {"name": "t", "version": "1"}}}, timeout=10)
+    assert r.status_code == 200, "MCP must stay open (x402 guards it downstream)"
+    # paid route = 402 challenge (NOT 401 session error)
+    r = requests.post(BASE + "/api/llm-chat", json={"prompt": "hi"}, timeout=10)
+    assert r.status_code == 402, f"paid route must 402 (never 401), got {r.status_code}"
+
+
 def test_task_post_idempotent_same_hash():
+    s = _session_with_cookie()
     payload = {"task": "pytest idempotency probe — identical text both posts"}
-    r1 = _req("POST", "/api/tasks", json=payload)
-    r2 = _req("POST", "/api/tasks", json=payload)
+    r1 = s.post(BASE + "/api/tasks", json=payload, timeout=10)
+    r2 = s.post(BASE + "/api/tasks", json=payload, timeout=10)
     if r1.status_code == 429 or r2.status_code == 429:
         pytest.skip("rate-limit window hot from another test (expected behavior)")
-    assert r1.status_code == 200 and r2.status_code == 200
+    assert r1.status_code == 200 and r2.status_code == 200, \
+        f"session posts must pass: {r1.status_code}/{r2.status_code}"
     id1 = r1.json().get("task", {}).get("id")
     id2 = r2.json().get("task", {}).get("id")
     assert id1 == id2, f"same text must be idempotent: {id1} != {id2}"
 
 
 def test_rate_limit_blocks_spam_allows_admin():
-    # route = /api/upload (no file → 400, stateless). 16 rapid = 15×(400) + 429.
-    headers = {"X-Admin-Token": ADMIN} if ADMIN else {}
-    codes_no_admin = []
-    spam = {"task": "unused"}  # upload route ignores body; baaki 400
+    # route = /api/upload with session cookie (no file → 400, stateless). 16 rapid = … + 429.
+    s = _session_with_cookie()
+    codes = []
     for _ in range(16):
-        r = requests.post(BASE + "/api/upload", data={"not": "multipart"},
-                          timeout=10)
-        codes_no_admin.append(r.status_code)
+        r = s.post(BASE + "/api/upload", data={"not": "multipart"}, timeout=10)
+        assert r.status_code != 401, "session must pass auth"
+        codes.append(r.status_code)
         if r.status_code == 429:
             break
-    assert codes_no_admin[-1] == 429, f"16th spam must 429, got {codes_no_admin}"
+    assert codes[-1] == 429, f"16th spam must 429, got {codes}"
     if ADMIN:
         r = requests.post(BASE + "/api/upload", data={"not": "multipart"},
-                          headers=headers, timeout=10)
+                          headers={"X-Admin-Token": ADMIN}, timeout=10)
         assert r.status_code != 429, "admin token must bypass rate limit"
 
 
