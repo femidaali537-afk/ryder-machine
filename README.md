@@ -1,5 +1,7 @@
 # 👑 x402-earnings-api
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-femidaali537-afk-x402-earnings-api-5599d005/badge.svg)](https://www.tensorblock.co/mcp/servers/github-femidaali537-afk-x402-earnings-api-5599d005)
+
 > **Payment-ready API service** — health, live dashboard, optional MongoDB.
 > Trading engine **REMOVED** (2026-12-10) — this service no longer trades.
 
