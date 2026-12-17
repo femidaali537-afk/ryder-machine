@@ -1,6 +1,9 @@
-node_modules/
-.env
+__pycache__/
+*.pyc
+*.pyo
 *.log
-nohup.out
+.env
 uploads/
-jobs.json
+eval_results.json
+*.csv
+*.xlsx

@@ -2542,6 +2542,40 @@ def _self_ping():
 
 _th.Thread(target=_self_ping, daemon=True).start()
 
+# 🛡️ RATE LIMIT — mutations (tasks/chat/upload/god/swarm): 15/min per IP+route.
+# RYDER_ADMIN_TOKEN header (X-Admin-Token ya Bearer) = bypass. Dashboard UI = open, spam = 429.
+_MUT_RATE = {}
+_MUT_PREFIXES = ('/api/tasks', '/api/chat', '/api/upload', '/api/god', '/api/swarm')
+
+
+@app.before_request
+def _rate_limit_mut():
+    if request.method not in ('POST', 'PUT', 'DELETE', 'PATCH'):
+        return None
+    path = request.path
+    if not any(path == p or path.startswith(p + '/') for p in _MUT_PREFIXES):
+        return None
+    adm = os.environ.get('RYDER_ADMIN_TOKEN') or ''
+    if adm:
+        hdr = request.headers.get('X-Admin-Token') or ''
+        auth = (request.headers.get('Authorization') or '').replace('Bearer ', '', 1)
+        if hdr == adm or auth == adm:
+            return None
+    nowt = time.time()
+    k = (request.remote_addr or '?') + '|' + path
+    w, c = _MUT_RATE.get(k, (nowt, 0))
+    if nowt - w > 60:
+        w, c = nowt, 0
+    c += 1
+    _MUT_RATE[k] = (w, c)
+    if len(_MUT_RATE) > 400:
+        for kk in [kk for kk, (ww, _) in _MUT_RATE.items() if nowt - ww > 60]:
+            _MUT_RATE.pop(kk, None)
+    if c > 15:
+        return jsonify({'ok': False, 'err': 'rate limit: 15/min per route — thodi der baad try karo'}), 429
+    return None
+
+
 if __name__ == '__main__':
     print('🐍 PYTHON SERVER on port', PORT)
     app.run(host='0.0.0.0', port=PORT, threaded=True)
