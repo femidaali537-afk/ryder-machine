@@ -540,8 +540,27 @@ PROVIDERS = [
     ('grex-mistralsm', 'https://api.grexlabs.in/v1/chat/completions', 'mistralai/mistral-small-2409:free', 12, 'anonymous', None),
     ('grex-llama32', 'https://api.grexlabs.in/v1/chat/completions', 'meta/llama-3.2-3b:free', 12, 'anonymous', None),
     ('grex-gemma34', 'https://api.grexlabs.in/v1/chat/completions', 'google/gemma-3-4b:free', 12, 'anonymous', None),
+    # u111: verified LIVE2026-12-18 (probe:200 + content) — host expansion from free-LLM repos scan
+    ('grex-gemini25', 'https://api.grexlabs.in/v1/chat/completions', 'google/gemini-2.5-flash', 18, 'anonymous', None),   # LIVE22s
+    ('grex-r10528', 'https://api.grexlabs.in/v1/chat/completions', 'deepseek/deepseek-r1-0528', 15, 'anonymous', None),  # LIVE14s
+    ('grex-gpt4omini', 'https://api.grexlabs.in/v1/chat/completions', 'openai/gpt-4o-mini', 15, 'anonymous', None),       # LIVE14s
+    ('grex-dsv4pro', 'https://api.grexlabs.in/v1/chat/completions', 'deepseek/deepseek-v4-pro', 18, 'anonymous', None),   # 429-prone
+    ('grex-llama4scout', 'https://api.grexlabs.in/v1/chat/completions', 'meta/llama-4-scout', 18, 'anonymous', None),     # 429-prone
+    ('kilo-flint11', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'recursive/flint-v1.1:free', 20, None, None),  # LIVE1.4s
+    ('ovh-oss120', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'gpt-oss-120b', 60, None, None),           # LIVE0.7s
+    ('ovh-dsv41f', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'DeepSeek-V4.1-Flash-1017', 60, None, None),# LIVE0.6s
+    ('ovh-gemma426', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'gemma-4-26b-a4b', 60, None, None),      # LIVE0.6s
+    ('ovh-qwen3627', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Qwen3.6-27B', 60, None, None),          # 2RPM/IP
     ('nim-minimax', 'https://integrate.api.nvidia.com/v1/chat/completions', 'minimaxai/minimax-m3.1-flash', 9, None, 'NVIDIA_KEY'),
     # u109: nim-gemma REMOVED (NIM 404)
+    # u111b: FREE-key gateways (no card; auto-activate key_for se jab key aaye) — awesome-free-llm-apis scan
+    ('unorouter-glm', 'https://api.unorouter.com/v1/chat/completions', 'glm-4.5-flash:free', 15, None, 'UNOROUTER_KEY'),   # 241 models, :free shelf
+    ('crowllm-ernie', 'https://crowllm.com/v1/chat/completions', 'ernie-5.5-flash-preview:free', 15, None, 'CROWLLM_KEY'), # 149 models
+    ('munito-glm53f', 'https://api.munito.ai/inference/v1/chat/completions', 'zai-org/glm-5.3-flash', 10, None, 'MUNITO_KEY'),     # 4M tok/day
+    ('munito-dsv41f', 'https://api.munito.ai/inference/v1/chat/completions', 'deepseek-ai/deepseek-v4.1-flash-1017', 10, None, 'MUNITO_KEY'),  # 2M tok/day
+    ('silicon-qwen38', 'https://api.siliconflow.cn/v1/chat/completions', 'Qwen/Qwen3-8B', 10, None, 'SILICONFLOW_KEY'),    # 1000 RPM
+    ('runcrate-auto', 'https://api.runcrate.ai/v1/chat/completions', 'auto', 10, None, 'RUNCRATE_KEY'),                    # 200k tok/day
+    ('typhoon-auto', 'https://api.opentyphoon.ai/v1/chat/completions', 'typhoon-v2.5-flash', 8, None, 'TYPHOON_KEY'),      # 200 RPM
 ]
 _llm_rr = [0]
 _llm_last = {}
