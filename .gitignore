@@ -7,3 +7,4 @@ uploads/
 eval_results.json
 *.csv
 *.xlsx
+jobs.json
