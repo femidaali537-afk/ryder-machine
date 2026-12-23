@@ -29,33 +29,46 @@ jobs:
               r = urllib.request.Request(url, method=method, data=data, headers={
                   'Authorization': 'Bearer ' + token,
                   'Accept': 'application/vnd.github+json', 'User-Agent': 'snap'})
-              return json.load(urllib.request.urlopen(r, timeout=30))
+              return json.load(urllib.request.urlopen(r, timeout=60))
           chat = json.load(urllib.request.urlopen(
-              'https://x402-earnings-api-cx2o.onrender.com/api/chat?full=1', timeout=30))
+              'https://x402-earnings-api-cx2o.onrender.com/api/chat?full=1', timeout=60))
           # create branch if missing
           try:
-              gh(f'https://api.github.com/repos/{repo}/branches/{branch}')
+              gh(f'https://api.github.com/repos/{repo}/git/ref/heads/{branch}')
           except urllib.error.HTTPError:
               main = gh(f'https://api.github.com/repos/{repo}/git/ref/heads/main')
               gh(f'https://api.github.com/repos/{repo}/git/refs', 'POST',
                  json.dumps({'ref': 'refs/heads/' + branch,
                              'sha': main['object']['sha']}).encode())
               print('branch created:', branch)
-          # existing file? skip if msgId unchanged
-          sha = None
+          # existing file? skip if msgId unchanged (Git Data API: files >1MB have no contents)
           try:
-              f = gh(f'https://api.github.com/repos/{repo}/contents/{path}?ref={branch}')
-              old = json.loads(base64.b64decode(f['content']))
-              if (old.get('msgId') or old.get('total')) == chat.get('total'):
-                  print('unchanged msgId=', chat.get('total'), '— skip'); sys.exit(0)
-              sha = f['sha']
+              t = gh(f'https://api.github.com/repos/{repo}/git/trees/{branch}?recursive=1')
+              entry = next((x for x in t['tree'] if x.get('path') == path), None)
+              if entry:
+                  b = gh(f'https://api.github.com/repos/{repo}/git/blobs/{entry["sha"]}')
+                  old = json.loads(base64.b64decode(b['content']))
+                  if (old.get('msgId') or old.get('total')) == chat.get('total'):
+                      print('unchanged msgId=', chat.get('total'), '— skip'); sys.exit(0)
           except SystemExit: raise
-          except Exception: pass
-          body = {'message': f"snapshot msgId={chat.get('total')} ({len(chat.get('messages',[]))} msgs)",
-                  'content': base64.b64encode(json.dumps(chat).encode()).decode(),
-                  'branch': branch}
-          if sha: body['sha'] = sha
-          gh(f'https://api.github.com/repos/{repo}/contents/{path}', 'PUT', json.dumps(body).encode())
+          except Exception as e: print('old-check:', e)
+          # write via blobs + trees + commits + refs (supports files up to 100MB)
+          payload = base64.b64encode(json.dumps(chat).encode()).decode()
+          blob = gh(f'https://api.github.com/repos/{repo}/git/blobs', 'POST',
+                    json.dumps({'content': payload, 'encoding': 'base64'}).encode())
+          ref = gh(f'https://api.github.com/repos/{repo}/git/ref/heads/{branch}')
+          parent = ref['object']['sha']
+          pcommit = gh(f'https://api.github.com/repos/{repo}/git/commits/{parent}')
+          tree = gh(f'https://api.github.com/repos/{repo}/git/trees', 'POST',
+                    json.dumps({'base_tree': pcommit['tree']['sha'],
+                                'tree': [{'path': path, 'mode': '100644',
+                                          'type': 'blob', 'sha': blob['sha']}]}).encode())
+          msg = f"snapshot msgId={chat.get('total')} ({len(chat.get('messages',[]))} msgs)"
+          newc = gh(f'https://api.github.com/repos/{repo}/git/commits', 'POST',
+                    json.dumps({'message': msg, 'tree': tree['sha'],
+                                'parents': [parent]}).encode())
+          gh(f'https://api.github.com/repos/{repo}/git/refs/heads/{branch}', 'PATCH',
+             json.dumps({'sha': newc['sha']}).encode())
           print(f"SAVED msgId={chat.get('total')} msgs={len(chat.get('messages',[]))} "
                 f"agents={len(chat.get('agents',[]))} lessons={len(chat.get('lessons',[]))}")
           PY
