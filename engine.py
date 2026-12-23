@@ -501,7 +501,7 @@ PROVIDERS = [
     ('ovh-qwen36', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'qwen3.6-35b-a3b', 60, None, None),
     # free-tier (envKey → auto-activate jab key aaye!)
     ('groq-oss120', 'https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-120b', 8, None, 'GROQ_KEY'),
-    ('gemini-flash', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'gemini-2.5-flash', 9, None, 'GEMINI_KEY'),
+    ('gemini-flash', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'gemini-3.5-flash-lite', 9, None, 'GEMINI_KEY'),  # u112: key LIVE200,2.5 retired for new users
     ('llm7-qwen', 'https://api.llm7.io/v1/chat/completions', 'Qwen3.8-Flash', 12, None, 'LLM7_KEY'),
     ('hf-llama', 'https://router.huggingface.co/v1/chat/completions', 'meta-llama/Llama-3.3-70B-Instruct', 12, None, 'HF_KEY'),
     ('zai-glm', 'https://api.z.ai/api/paas/v4/chat/completions', 'glm-4.7-flash', 10, None, 'ZAI_KEY'),
